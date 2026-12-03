@@ -42,23 +42,60 @@ Bu sorumluluklar iletişim sınırı değildir: API'nin beklediği veri biçimi 
 
 ## GitHub çalışma düzeni
 
-Başlangıç yapısı `main` dalına eklendikten sonra herkes kendi dalında çalışabilir:
+GitHub'da kişisel dallar hazır: Tuba `tuba`, Berre `berre`, Ceren `ceren` dalında çalışır. Herkes yalnızca kendi dalına commit ve push gönderir; `main` dalına değişiklikler Pull Request ile alınır.
+
+### İlk kez projeyi alırken
+
+Projeyi bilgisayarınıza henüz indirmediyseniz:
 
 ```bash
-git switch main
-git pull origin main
-git switch -c tuba  # Berre: berre, Ceren: ceren
-git push -u origin tuba
+git clone https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System.git
+cd Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System
 ```
 
-Değişiklikleri kendi dalınıza gönderin ve GitHub üzerinden `main` dalına bir Pull Request açın. `main` dalına doğrudan günlük çalışma göndermeyin. Dalınız geride kalırsa, kendi dalınızdayken güncel `main` değişikliklerini alın:
+Kendi GitHub dalınıza geçin. Örnekteki `ceren` yerine `tuba` veya `berre` yazın:
 
 ```bash
+git fetch origin
+git switch --track origin/ceren
+```
+
+Dalınız bilgisayarınızda zaten varsa, `git switch ceren` komutuyla ona geçebilirsiniz.
+
+### Değişiklikleri commit edip GitHub'a gönderirken
+
+Önce doğru dalda olduğunuzu kontrol edin:
+
+```bash
+git branch --show-current
+```
+
+Çıktı sizin dal adınız olmalı. Çalışmanızı kaydetmek ve göndermek için:
+
+```bash
+git status
+git add <degistirdiginiz-dosya-veya-klasor>
+git commit -m "Yapilan isi kisaca acikla"
+git push origin ceren
+```
+
+Son komutta `ceren` yerine kendi dal adınızı yazın. `git add` komutunda yalnızca bu commit'e ait dosyaları ekleyin; gizli bilgileri ve veri dosyalarını eklemediğinizi kontrol edin.
+
+### Pull Request açarken
+
+Push işleminden sonra GitHub deposunda **Compare & pull request** seçeneğine tıklayın. Hedef (base) dal olarak `main`, karşılaştırılacak (compare) dal olarak kendi dalınızı seçin. Başlık ve açıklamada ne yaptığınızı yazıp Pull Request açın. Ekipten biri değişiklikleri kontrol ettikten sonra Pull Request `main` dalına birleştirilir. `main` dalına doğrudan push yapmayın.
+
+### Dalınızı güncel tutarken
+
+`main` dalına yeni değişiklikler birleştirildiyse, kendi dalınıza geçip `main`'i alın:
+
+```bash
+git switch ceren
 git fetch origin
 git merge origin/main
 ```
 
-Pull Request açmadan önce değişikliklerinizi kontrol edin ve ne yaptığınızı kısaca açıklayın. Aynı dosyada çakışma bekliyorsanız önce ekip arkadaşınızla haberleşin.
+Buradaki `ceren` yerine kendi dal adınızı kullanın. Aynı dosyalarda çalışıyorsanız değişiklikleri birleştirmeden önce ekip arkadaşlarınızla haberleşin.
 
 ## Veriler ve gizli bilgiler
 
