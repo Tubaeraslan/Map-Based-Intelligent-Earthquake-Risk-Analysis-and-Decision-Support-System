@@ -103,3 +103,21 @@ python -m pytest analysis/tests -q
 
 All test fixtures are synthetic and only test the software; they must never
 be published as real geographical measurements.
+
+
+## VERIFIED MUNICIPAL GIS workflow — 2026-12-08
+
+Read [actual data findings](REAL_DATA_RESULTS_2026-12-08.md) first. The newest scripts are:
+- build_verified_uskudar.py — joins original Üsküdar municipal GeoJSON and population CSV (strict name/number verification), derives persons/km² and checks polygon overlaps
+- afad_nearest_grid_private.py — private descriptive sampling of AFAD's **original** 0.1° PGA grid, with source-node distance and explicit method limitations
+- kadikoy_original_data_qa.py — audits the six Kadıköy population inconsistencies and missing shapefile components
+
+Save original inputs to **local** data/raw/ (ignored by Git). AFAD Excel and Üsküdar original GeoJSON were not committed to this public repo. Input files are: uskudar_mahalle_bilgi.geojson, mahalle_nufus.csv, mahalle-nufuslarnn-cinsiyete-gore-dalm-2025.csv, mahalle_sinir.shp, TDTH_PARAMETRE_VERILERI.xlsx. The AFAD script requires an additional **privately extracted** CSV preserving original Excel coordinates and %10-in-50-years PGA values, with headers: boylam,enlem,pga_10pct_50y_g. Do not enter invented or interpolated values.
+
+Usage from repository root:
+
+    python analysis/build_verified_uskudar.py --geometry data/raw/uskudar_mahalle_bilgi.geojson --population data/raw/mahalle_nufus.csv --out data/processed
+    python analysis/afad_nearest_grid_private.py --boundaries data/processed/uskudar_33_mahalle_private.geojson --original-grid-csv data/raw/afad_grid_private.csv --output data/processed/afad_nearest_private.csv
+    python analysis/kadikoy_original_data_qa.py --population data/raw/mahalle-nufuslarnn-cinsiyete-gore-dalm-2025.csv --shapefile data/raw/mahalle_sinir.shp --output data/processed/kadikoy_original_qa.json
+
+**Scientific limitation:** All 33 Üsküdar representative locations from this dataset map to the **same nearest** AFAD node (29.05, 41.05, 0.33198151 g). This approach cannot distinguish individual mahalles' seismic hazard. Do not make a hazard neighbourhood ranking, risk score, engineering collapse estimate, or damage forecast from this coarse grid. Original source usage and redistribution permissions must be followed.
