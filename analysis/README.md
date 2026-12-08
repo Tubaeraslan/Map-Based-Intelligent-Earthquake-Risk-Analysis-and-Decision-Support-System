@@ -112,7 +112,7 @@ Read [actual data findings](REAL_DATA_RESULTS_2026-12-08.md) first. The newest s
 - afad_nearest_grid_private.py — private descriptive sampling of AFAD's **original** 0.1° PGA grid, with source-node distance and explicit method limitations
 - kadikoy_original_data_qa.py — audits the six Kadıköy population inconsistencies and missing shapefile components
 
-Save original inputs to **local** data/raw/ (ignored by Git). AFAD Excel and Üsküdar original GeoJSON were not committed to this public repo. Input files are: uskudar_mahalle_bilgi.geojson, mahalle_nufus.csv, mahalle-nufuslarnn-cinsiyete-gore-dalm-2025.csv, mahalle_sinir.shp, TDTH_PARAMETRE_VERILERI.xlsx. The AFAD script requires an additional **privately extracted** CSV preserving original Excel coordinates and %10-in-50-years PGA values, with headers: boylam,enlem,pga_10pct_50y_g. Do not enter invented or interpolated values.
+Save original inputs to **local** data/raw/ (ignored by Git). AFAD Excel was **not** committed. The original Üsküdar GeoJSON and a derived, attributed 2025 population density CSV are available under `analysis/datasets/`, using the publisher-listed ULASAV open data licence. Input files are: uskudar_mahalle_bilgi.geojson, mahalle_nufus.csv, mahalle-nufuslarnn-cinsiyete-gore-dalm-2025.csv, mahalle_sinir.shp, TDTH_PARAMETRE_VERILERI.xlsx. The AFAD script requires an additional **privately extracted** CSV preserving original Excel coordinates and %10-in-50-years PGA values, with headers: boylam,enlem,pga_10pct_50y_g. Do not enter invented or interpolated values.
 
 Usage from repository root:
 
