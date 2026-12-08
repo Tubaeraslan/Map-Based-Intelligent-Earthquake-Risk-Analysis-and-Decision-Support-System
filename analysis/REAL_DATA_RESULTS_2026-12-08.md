@@ -22,7 +22,7 @@ Bu belge, Berre'nin gönderdiği *orijinal* belediye ve AFAD dosyalarının yere
 
 ## Kadıköy
 - Belediyenin `mahalle_sinir.shp` dosyasında **21 poligon** var, ancak yanında `.dbf`, `.shx`, `.prj` olmadığı için isim/id ve orijinal CRS kesinleştirilemiyor. Koordinatları görüp CRS tahmin etmek **resmî doğrulama yerine geçmez**.
-- Kadıköy 2025 mahalle nüfusu dosyasında 21 mahalle var; **6** satırda erkek + kadın nüfusu resmî `Toplam` hücresine eşit değil. Hatalar geçmiş `dataset_intake_audit_2026-12-08.md` belgesinde listelendi. Ham veriler değiştirilmedi.
+- Kadıköy 2025 mahalle nüfusu dosyasında 21 mahalle var; **6** satırda erkek + kadın nüfusu resmî `Toplam` hücresine eşit değil. Hatalar geçmiş `dataset_intake_audit_2026-12-08.md` belgesinde listelendi. **Toplam satırı çapraz kontrolü:** 21 mahallede erkek toplamı **205.924** (kaynak TOPLAM satırında **205.934**, fark −10); kadın toplamı **245.167** (kaynak TOPLAM **252.639**, fark −7.472); mahallelerin "Toplam" sütunu toplamı **458.573** (kaynak genel toplamıyla eşit). Bu tutarsızlıklar nedeniyle erkek/kadın dağılımı doğrulanmadan kullanılmamalıdır. Ham veriler değiştirilmedi.
 - Belediye veri setleri: https://acikveri.kadikoy.bel.tr/tr/dataset/kadikoy-ilcesindeki-mahalle-sinirlari ve https://acikveri.kadikoy.bel.tr/tr/dataset/mahalle-nufuslarinin-cinsiyete-gore-dagilimi ; CC BY 4.0 atıf koşulları belirtiliyor.
 
 ## Sıradaki bağımlılıklar
