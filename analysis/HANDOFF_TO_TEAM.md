@@ -1,9 +1,9 @@
 # Berre GIS handoff for Tuba and Ceren — 2026-12-08
 
-## Private validated deliverables (NOT uploaded publicly)
+## Municipal deliverables and private AFAD QA
 
-- Municipal Üsküdar source GeoJSON: 33 polygons (32 Polygon, 1 MultiPolygon), WGS84 EPSG:4326, checked geometry validity and name uniqueness.
-- Üsküdar municipal population CSV: all 33 values exactly match GeoJSON values, sum **514,294**; publisher portal labels geometry data as **TÜİK 2025**.
+- Public, attributed Üsküdar GeoJSON at `analysis/datasets/uskudar_mahalle_bilgi_original.geojson`: 33 polygons (32 Polygon, 1 MultiPolygon), WGS84 EPSG:4326, checked geometry validity and name uniqueness.
+- Public derived population CSV at `analysis/datasets/uskudar_population_2025_checked.csv`, checked against privately supplied original municipal population CSV: all 33 values exactly match GeoJSON values, sum **514,294**; publisher portal labels geometry data as **TÜİK 2025**.
 - Calculated population density in **persons/km²** uses official `NUFUS_MIKTARI / YUZOLCUM_km2`, not confusing source `NUFUS_YOGUNLUGU_m2` field.
 - Source geometry has **7 overlapping pairs above 1 m²**, including 1,178 m² and 1,209 m² intersections; review before a strict topological import.
 - Private original AFAD Excel has 14,036 grid rows. The 33 Üsküdar mahalle interior representative points all share nearest node **(29.05, 41.05) PGA 0.33198151g, DD-2**. Nearest-node distance 0.642–5.646km; this method **cannot rank** the mahalle hazard. Do not present as 33 independently measured official AFAD values.
@@ -14,7 +14,7 @@
 - Composite key: `(ilce, mahalle_kimlik_no)`; verify IDs with team before final.
 - Attributes: `ilce TEXT`, `mahalle_adi TEXT`, `mahalle_kimlik_no INTEGER`, `nufus_resmi INTEGER`, `alan_km2_kaynak DOUBLE PRECISION`, `kisi_km2_hesaplanan DOUBLE PRECISION`, `geom geometry(MultiPolygon,4326)`.
 - Use PostGIS `ST_Multi` when importing because source has Polygon *and* MultiPolygon; otherwise a strict MultiPolygon column can reject source geometries.
-- Keep separate source URL, vintage, license, transform version and QA flags. The full municipal geometry and raw AFAD Excel must be handled under applicable publisher terms and are intentionally **not part of this public repo**.
+- Keep separate source URL, vintage, license, transform version and QA flags. Municipal Üsküdar geometry and derived population CSV are available publicly with ULASAV source attribution. **The original AFAD Excel and its derived grid values remain private and must not be published without the required permission.**
 
 ## Ceren's map
 
