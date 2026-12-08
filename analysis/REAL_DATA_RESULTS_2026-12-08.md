@@ -1,6 +1,6 @@
 # Gerçek GIS veri çalışması — 8 Aralık 2026
 
-Bu belge, Berre'nin gönderdiği *orijinal* belediye ve AFAD dosyalarının yerel analizinin bulgularını kaydeder. **AFAD Excel ve belediyeye ait tam Üsküdar GeoJSON verileri bu açık depoya yüklenmemiştir.** Özel çalışma çıktıları öğrenciye yerel paket olarak verilmiştir.
+Bu belge, Berre'nin gönderdiği *orijinal* belediye ve AFAD dosyalarının yerel analizinin bulgularını kaydeder. **Orijinal AFAD Excel bu açık depoya yüklenmemiştir. Üsküdar belediyesinin GeoJSON'u ULASAV lisansı ve kaynak atfıyla, ayrıca hesaplanmış nüfus yoğunluğu CSV'si bu depoda paylaşıldı.** Özel çalışma çıktıları öğrenciye yerel paket olarak verilmiştir.
 
 ## Üsküdar (belediye GeoJSON + nüfus CSV)
 - 33 mahalle poligonu, tamamı geçerli ve boş olmayan geometri.
