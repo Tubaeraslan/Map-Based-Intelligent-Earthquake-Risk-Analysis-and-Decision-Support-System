@@ -33,7 +33,8 @@ Bunlar **2019 modeli** sonuçlarıdır; 2025 nüfus dosyasına eklenmeleri kayı
 - İBB'nin 959 mahallelik açık veri setinden oluşturulan kamuya açık kopyadaki Kadıköy 21 + Üsküdar 33 kayıt, yerel gerçek 2025 mahalle tablolarıyla **ilçe ve orijinal UAVT mahalle kodu üzerinden 54/54 birebir eşleştirildi**. Rastgele mahalle adı benzetimi yapılmadı.
 - Üsküdar **146 çok ağır + 493 ağır** model toplamı İBB Üsküdar kitapçığı Tablo 5-1 ile karşılaştırılarak **birebir doğrulandı**.
 - Kadıköy için bu teslimde doğrudan resmî PDF tablo hücreleri tek tek ikinci kez karşılaştırılamadı; bu kayıtlar İBB açık veri çıktısını çoğaltan üçüncü taraf veri kopyasına dayanıyor. Bu nedenle CSV adı ve kaynak statüsü bunu gizlemiyor.
-- Orijinal İBB CKAN veri dışa aktarımını doğrudan indirip kontrol eden `analysis/prepare_ibb_official_scenario_54.py` kodu ve GitHub Action eklenmiştir. Bu ikinci doğrulama tamamlandığında ayrı `ibb_mw75_gece_54_mahalle_senaryo_hasar_kayip_2019.csv` üretebilir; **gerçek download olmadan başarılmış sayılmaz.**
+- Orijinal İBB CKAN dışa aktarımını ayrıca indirmeyi deneyen `analysis/prepare_ibb_official_scenario_54.py` kodu ve GitHub Action eklendi; **9 Aralık 2026 çalışma denemesi İBB sunucusuna erişimde zaman aşımıyla başarısız oldu**. Dolayısıyla özgün CKAN byte'ları doğrulanmış sayılmaz. Hazır CSV, açıkça etiketlendiği gibi, açık kaynaktaki İBB verisi kopyasıdır; Üsküdar kitapçığı toplamları ve 54 UAVT kodu ile çapraz kontrol edilmiştir.
+- GitHub Actions'ın `berre-ibb-qa.yml` kalite kontrolü `analysis/check_ibb_54_scenario_mirror.py` dosyasını kullanır. İBB sitesi erişilemediğinde önceki yayımlanan kopyanın niteliğini gizleyerek resmi 'doğrudan indirildi' denmeyecektir.
 
 ## 3. Tuba ve Ceren için kullanım
 
