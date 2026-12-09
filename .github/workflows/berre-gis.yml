@@ -1,0 +1,55 @@
+name: Berre GIS data extraction and checks
+on:
+  workflow_dispatch:
+  push:
+    branches: [berre]
+    paths:
+      - '.github/workflows/berre-gis.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-and-extract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        district: [kadikoy, uskudar]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install GIS dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r analysis/requirements.txt
+      - name: Run Berre GIS unit tests
+        run: python -m pytest analysis/tests -q
+      - name: Fetch actual OSM dataset (no synthetic data)
+        id: extract
+        continue-on-error: true
+        shell: bash
+        run: |
+          timeout 1100 python analysis/download_osm_by_actual_boundaries.py --district ${{ matrix.district }} --buffer-m 3000
+      - name: Record extraction status
+        if: always()
+        run: |
+          mkdir -p data/raw/osm/${{ matrix.district }}
+          if [ "${{ steps.extract.outcome }}" = "success" ]; then
+            echo "OSM extraction completed for ${{ matrix.district }}" > data/raw/osm/${{ matrix.district }}/EXTRACTION_STATUS.txt
+          else
+            echo "OSM extraction failed; see GitHub Actions log. Do NOT treat missing files as 0 records." > data/raw/osm/${{ matrix.district }}/EXTRACTION_STATUS.txt
+          fi
+      - name: Archive original OSM outputs and source manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: berre-osm-${{ matrix.district }}
+          path: data/raw/osm/${{ matrix.district }}/
+          if-no-files-found: error
+          retention-days: 14
