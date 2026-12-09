@@ -13,6 +13,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import geopandas as gpd
+import pandas as pd
 import osmnx as ox
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,20 +77,21 @@ def fetch_one(slug: str, buffer_m=3000, output=ROOT / "data/raw/osm"):
 
     hospitals = ox.features_from_polygon(surrounding, {"amenity": "hospital", "healthcare": "hospital"})
     hospitals = hospitals[
-        hospitals.get("amenity", gpd.pd.Series(index=hospitals.index, dtype=str)).eq("hospital")
-        | hospitals.get("healthcare", gpd.pd.Series(index=hospitals.index, dtype=str)).eq("hospital")
+        hospitals.get("amenity", pd.Series(index=hospitals.index, dtype=str)).eq("hospital")
+        | hospitals.get("healthcare", pd.Series(index=hospitals.index, dtype=str)).eq("hospital")
     ].copy()
     manifest["counts"]["hospitals"] = save_layer(hospitals, folder / "hospitals_osm_3km.geojson")
 
     fire = ox.features_from_polygon(surrounding, {"amenity": "fire_station", "emergency": "fire_station"})
     fire = fire[
-        fire.get("amenity", gpd.pd.Series(index=fire.index, dtype=str)).eq("fire_station")
-        | fire.get("emergency", gpd.pd.Series(index=fire.index, dtype=str)).eq("fire_station")
+        fire.get("amenity", pd.Series(index=fire.index, dtype=str)).eq("fire_station")
+        | fire.get("emergency", pd.Series(index=fire.index, dtype=str)).eq("fire_station")
     ].copy()
     manifest["counts"]["fire_stations"] = save_layer(fire, folder / "fire_stations_osm_3km.geojson")
 
     graph = ox.graph_from_polygon(surrounding, network_type="drive", retain_all=True)
-    _, edges = ox.graph_to_gdfs(graph)
+    nodes, edges = ox.graph_to_gdfs(graph)
+    manifest["counts"]["road_nodes"] = save_layer(nodes, folder / "road_nodes_drive_osm_3km.geojson")
     manifest["counts"]["road_edges"] = save_layer(edges, folder / "roads_drive_osm_3km.geojson")
     manifest["finished_utc"] = datetime.now(timezone.utc).isoformat()
     (folder / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2),encoding="utf-8")
