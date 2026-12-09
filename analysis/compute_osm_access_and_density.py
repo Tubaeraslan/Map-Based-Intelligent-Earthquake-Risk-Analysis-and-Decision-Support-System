@@ -118,7 +118,9 @@ def access_distances(areas, nodes, edges, facilities, snap_limit_m=1000.0):
             continue
         distance, nearest = tree.query((point.x, point.y))
         if np.isfinite(distance) and distance <= snap_limit_m:
-            reverse.add_edge(source, node_ids[int(nearest)], weight=float(distance))
+            target_node = node_ids[int(nearest)]
+            if not reverse.has_edge(source, target_node) or distance < reverse[source][target_node]["weight"]:
+                reverse.add_edge(source, target_node, weight=float(distance))
             valid_facilities += 1
     if valid_facilities == 0:
         return [None for _ in range(len(areas))], {
