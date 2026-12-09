@@ -7,7 +7,7 @@ on:
       - '.github/workflows/berre-health.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   download-official-hospitals:
@@ -29,3 +29,19 @@ jobs:
           path: data/raw/offical_kadikoy_health/
           retention-days: 30
           if-no-files-found: error
+
+      - name: Publish CC-BY-4 municipal healthcare files on Berre branch
+        shell: bash
+        run: |
+          mkdir -p analysis/datasets/official_healthcare
+          cp data/raw/offical_kadikoy_health/kadikoy_official_hospitals.geojson analysis/datasets/official_healthcare/kadikoy_official_hospitals.geojson
+          cp data/raw/offical_kadikoy_health/kadikoy_official_original.csv analysis/datasets/official_healthcare/kadikoy_saglik_tesisleri_original_2025.csv
+          cp data/raw/offical_kadikoy_health/manifest.json analysis/datasets/official_healthcare/source_manifest.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add analysis/datasets/official_healthcare/
+          git diff --staged --quiet && exit 0
+          git commit -m "Add original attributed Kadikoy 2025 municipality hospital and healthcare data"
+          git fetch origin berre
+          git rebase origin/berre
+          git push origin HEAD:berre
