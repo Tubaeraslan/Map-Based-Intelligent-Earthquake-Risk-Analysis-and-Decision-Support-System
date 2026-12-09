@@ -69,3 +69,45 @@ Parolaları, erişim anahtarlarını ve `.env` dosyalarını GitHub'a göndermey
 ## Kurulum ve çalıştırma
 
 Backend ve frontend henüz başlatılmadı. Her klasörün kurulum ve çalıştırma komutları, ilgili uygulama iskeleti eklendiğinde bu bölüme yazılacaktır.
+
+### Yerel PostgreSQL/PostGIS veritabanı
+
+PostgreSQL/PostGIS'i yerel geliştirme için Docker ile çalıştırmak üzere Docker Desktop'ı kurup açın. Proje kökünde `.env.example` dosyasını `.env` olarak kopyalayın ve `POSTGRES_PASSWORD` değerini yerel bir parola ile değiştirin. `.env` dosyasını Git'e eklemeyin.
+
+```bash
+cp .env.example .env
+docker compose up -d
+docker compose ps
+docker compose exec db psql -U tuba -d earthquake_risk -c "SELECT PostGIS_Full_Version();"
+```
+
+Bağlantı bilgileri: host `localhost`, port `5432`, veritabanı `earthquake_risk`, kullanıcı `tuba`; parola `.env` dosyasındadır. İlk kurulumda `database/init/001-enable-postgis.sql` PostGIS eklentisini etkinleştirir. Veriler Docker'ın `postgis_data` kalıcı volume'unda saklanır; `docker compose down` konteyneri durdurur ama bu volume'u silmez. `docker compose down -v` volume'daki veritabanı verilerini de siler.
+
+PostGIS sürüm sorgusu başarılı olduktan sonra mahalle tablosunu oluşturun. Bu adım henüz veri yüklemez:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U tuba -d earthquake_risk < database/schema/001_neighborhoods.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U tuba -d earthquake_risk < database/schema/002_analysis_data.sql
+```
+
+54 mahalle GeoJSON'unu, OSM ölçümlerini ve tarihsel İBB senaryo verisini doğrulayıp içe aktarmak için:
+
+```bash
+python -m pip install -r database/requirements.txt
+python database/import_data.py
+python database/import_data.py --apply
+```
+
+İlk komut yalnızca veri dosyalarını doğrular; `--apply` olmadan veritabanına yazmaz. İçe aktarma işlemi transaction kullanır ve aynı veriyle tekrar çalıştırıldığında mevcut satırları günceller. Veritabanında mahalleler, OSM ölçümleri ve 2019 İBB senaryo sonuçları ayrı tablolardadır. Eksik yol mesafeleri SQL `NULL` olarak kalır; senaryo tahminleri AFAD skoru veya güncel hasar gözlemi olarak sunulmaz.
+
+### Backend API
+
+Veritabanı dolduktan sonra FastAPI'yi kurup proje kökünden çalıştırın:
+
+```bash
+python -m pip install -r backend/requirements.txt
+python -m pytest backend/tests -q
+uvicorn app.main:app --reload --app-dir backend
+```
+
+API belgeleri `http://127.0.0.1:8000/docs` adresindedir. `GET /health` veritabanı bağlantısını, `GET /api/v1/neighborhoods` GeoJSON mahalle listesini (isteğe bağlı `district=Kadıköy` veya `district=Üsküdar` filtresiyle), `GET /api/v1/neighborhoods/{id}` ise tek mahalleyi döndürür. OSM ölçümleri ve tarihsel 2019 İBB senaryosu ayrı alanlarda ve sınırlama notlarıyla sunulur; API resmî risk puanı üretmez.
