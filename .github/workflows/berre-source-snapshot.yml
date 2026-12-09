@@ -24,3 +24,5 @@ jobs:
           if-no-files-found: error
 
 # Updated 2026-12-09 after additional original-data GIS and access analysis commits.
+
+# Final 54-neighbourhood package with 53 network-distance proxy results, 2026-12-09.
