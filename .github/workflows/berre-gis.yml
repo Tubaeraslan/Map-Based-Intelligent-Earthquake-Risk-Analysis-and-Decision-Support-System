@@ -32,7 +32,7 @@ jobs:
         run: python -m pytest analysis/tests -q
       - name: Fetch actual OSM dataset (no synthetic data)
         id: extract
-        continue-on-error: true
+        continue-on-error: false
         shell: bash
         run: |
           timeout 1100 python analysis/download_osm_by_actual_boundaries.py --district ${{ matrix.district }} --buffer-m 3000
@@ -45,6 +45,7 @@ jobs:
           else
             echo "OSM extraction failed; see GitHub Actions log. Do NOT treat missing files as 0 records." > data/raw/osm/${{ matrix.district }}/EXTRACTION_STATUS.txt
           fi
+      # Missing source layers mean FAILURE, not a successful extraction.
       - name: Archive original OSM outputs and source manifest
         if: always()
         uses: actions/upload-artifact@v4
