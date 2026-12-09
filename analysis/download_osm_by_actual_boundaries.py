@@ -31,6 +31,13 @@ def save_layer(frame: gpd.GeoDataFrame, path: Path):
     # Avoid OSMnx's MultiIndex with duplicate integer feature IDs.
     layer = frame.to_crs("EPSG:4326").reset_index()
     layer.columns = [str(x) for x in layer.columns]
+    # OSM tags may contain list/dict values incompatible with GeoJSON drivers.
+    for col in layer.columns:
+        if col != "geometry" and layer[col].dtype == "object":
+            layer[col] = layer[col].map(
+                lambda v: json.dumps(v, ensure_ascii=False)
+                if isinstance(v, (dict, list, tuple)) else v
+            )
     layer.to_file(path, driver="GeoJSON", index=False)
     return len(layer)
 
