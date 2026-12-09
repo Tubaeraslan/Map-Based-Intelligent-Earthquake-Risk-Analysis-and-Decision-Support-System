@@ -15,6 +15,9 @@ from pathlib import Path
 import geopandas as gpd
 import pandas as pd
 import osmnx as ox
+from shapely import make_valid
+from shapely.geometry import Polygon, MultiPolygon, GeometryCollection
+from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
 GEOMETRY = {
@@ -42,6 +45,27 @@ def save_layer(frame: gpd.GeoDataFrame, path: Path):
     layer.to_file(path, driver="GeoJSON", index=False)
     return len(layer)
 
+def ensure_polygon_for_query(geometry):
+    """Repair projection-induced topology artifacts in a QUERY polygon only.
+
+    Never edits the source neighbourhood layer or silently repairs it for
+    population, area or official boundary analysis.
+    """
+    candidate = make_valid(geometry)
+    if isinstance(candidate, GeometryCollection):
+        pieces = [g for g in candidate.geoms if isinstance(g, (Polygon, MultiPolygon))]
+        if not pieces:
+            raise ValueError("No areal geometry available for OSM query")
+        candidate = unary_union(pieces)
+    if not isinstance(candidate, (Polygon, MultiPolygon)):
+        raise ValueError("OSM query geometry must be a polygon")
+    if not candidate.is_valid:
+        candidate = candidate.buffer(0)
+    if candidate.is_empty or not candidate.is_valid:
+        raise ValueError("Unable to form a valid OSM query geometry")
+    return candidate
+
+
 def fetch_one(slug: str, buffer_m=3000, output=ROOT / "data/raw/osm"):
     source = GEOMETRY[slug]
     if not source.is_file():
@@ -56,7 +80,8 @@ def fetch_one(slug: str, buffer_m=3000, output=ROOT / "data/raw/osm"):
         raise ValueError("Invalid boundary polygons; review manually")
     district = boundaries.to_crs("EPSG:5254").geometry.union_all()
     surrounding = gpd.GeoSeries([district.buffer(buffer_m)], crs="EPSG:5254").to_crs("EPSG:4326").iloc[0]
-    district_wgs84 = gpd.GeoSeries([district], crs="EPSG:5254").to_crs("EPSG:4326").iloc[0]
+    district_wgs84 = ensure_polygon_for_query(gpd.GeoSeries([district], crs="EPSG:5254").to_crs("EPSG:4326").iloc[0])
+    surrounding = ensure_polygon_for_query(surrounding)
     folder = output / slug
     folder.mkdir(parents=True, exist_ok=True)
 
@@ -67,7 +92,7 @@ def fetch_one(slug: str, buffer_m=3000, output=ROOT / "data/raw/osm"):
         "source": "OpenStreetMap via OSMnx, Nominatim/Overpass public endpoints",
         "license": "© OpenStreetMap contributors, Open Database License (ODbL) 1.0",
         "crs": "EPSG:4326", "point_buffer_m": buffer_m,
-        "warning": "Community-mapped data may be incomplete. No building strength / official access time.",
+        "warning": "Community-mapped data may be incomplete. Query polygon only may use make_valid on projection artifacts; original boundaries preserved. No building strength / official access time.",
         "counts": {},
     }
     # Failure must terminate, never be confused with zero features.
