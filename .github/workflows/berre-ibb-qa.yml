@@ -1,0 +1,20 @@
+name: Berre IBB 54-neighbourhood scenario validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [berre]
+    paths:
+      - '.github/workflows/berre-ibb-qa.yml'
+permissions:
+  contents: read
+jobs:
+  validate-scenario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Verify UAVT source matching, 54 source rows and IBB district totals
+        run: python analysis/check_ibb_54_scenario_mirror.py
