@@ -1,57 +1,89 @@
-# Berre — Son gerçek GIS veri teslimi / 9 Aralık 2026
+# Berre — GIS veri teslimi (9 Aralık 2026, son durum)
 
-**Tuba backend / Ceren frontend için kullanılması gereken dosya:**
-`analysis/datasets/mahalle_54_2026_osm_building_and_access_PARTIAL.csv`
+**Tuba'nın backend'e alacağı birincil veri:** `analysis/datasets/mahalle_54_2026_osm_building_and_access_VERIFIED.csv`.
 
-**Önemli:** Bu dosyanın başlığındaki PARTIAL sözcüğünü kaldırmayın; Kadıköy yol ağı hesabı ve mahalle düzeyi AFAD tehlike değerleri henüz tamamlanmadı. Eksik metrikler **boş** bırakılmıştır, sıfır değildir.
+Bu, yalnızca **gerçek veri kaynaklarından hesaplanmış mahalle göstergeleridir**; AFAD'ın resmî mahalle risk raporu değildir. Başlıktaki VERIFIED, orijinal veriye dayalı hesaplamalar ve kaynak/doğrulama kontrolleri anlamındadır; bina dayanıklılığı veya acil müdahale zamanı onayı anlamına gelmez.
 
-## 1. Gerçekten tamamlanan ve GitHub'da bulunan veriler
+## Mevcut çıktılar
 
-| Katman | Ölçülen kapsam | Kaynak ve tarih | Dosya |
-|---|---|---|---|
-| Kadıköy mahalle poligonları | 21 mahalle | © OSM / Topografya v2026.12.0, 1 Aralık 2026 | `kadikoy_21_mahalle_osm_tuik_2026.geojson` |
-| Üsküdar mahalle poligonları | 33 mahalle | Üsküdar Belediyesi / ULASAV | `uskudar_mahalle_bilgi_original.geojson` |
-| TÜİK/Belediye nüfusları | 54 mahalle, toplam **972.867 kişi** | 2025 | `mahalle_population_54_handoff.csv` |
-| Kadıköy OSM bina izi sayımı | kaynakta **20.120** poligon, **20.113** mahalleye tekil atanabilen | OSM, 9 Aralık 2026 | `kadikoy_2026_osm_building_density.csv` |
-| Üsküdar OSM bina izi sayımı | kaynakta **26.730** poligon, **26.724** mahalleye tekil atanabilen | OSM, 9 Aralık 2026 | `uskudar_2026_osm_building_and_access.csv` |
-| Üsküdar yol ağı erişimi | 33 mahallenin **32'sinde** hastane ve itfaiye için sürüş yolu **mesafe vekili** | OSM drive network, 9 Aralık 2026 | `uskudar_2026_osm_building_and_access.csv` |
-| Kadıköy resmî sağlık tesisleri | 2.188 kaynak kaydından filtrelenmiş **32 coğrafi koordinatlı hastane kaydı** | Kadıköy Belediyesi; 11 Nisan 2025; CC BY 4.0 | `official_healthcare/kadikoy_official_hospitals.geojson` |
-| İBB itfaiye istasyonları | **4 resmî adres**, bunların **3'ü** OSM POI koordinatıyla eşleşti; bir adres belirsiz | İBB resmî adres + OSM Nominatim yardımcı kaynak | `ibb_fire_stations_4_osm_geocode_QA.csv` |
+| Çıktı | Kadıköy | Üsküdar | Kaynak |
+|---|---:|---:|---|
+| Mahalle sınırları | 21 OSM/Topografya poligonu | 33 belediye poligonu | 2026-12-01 Topografya/OSM; Üsküdar Belediyesi ULASAV |
+| 2025 nüfus kayıtları | 458.573 | 514.294 | Kadıköy/Üsküdar Belediye + TÜİK ADNKS |
+| Tekil mahalleye atanan OSM bina izi | 20.113 | 26.724 | OSM, 2026-12-09 |
+| Atanamayan bina izi | 7 | 6 | OSM/mahalle geometrisi karşılaştırması |
+| Gerçek araç-yol ağından hesaplanan mesafe vekili | 21/21 | 32/33 | OSMnx OSM drive network, 2026-12-09 |
 
-Kadıköy için **7**, Üsküdar için **6** OSM bina izi mevcut mahalle poligonlarına atanamadı; bunları bir mahalleye zorla eklemedik. Kadıköy poligonları belediyenin eksik SHP'sinden değil, **OSM kaynaklı alternatif sınır katmanından** elde edildi. Üsküdar poligonlarında önceki kontrollerde 7 küçük sınır örtüşmesi görülmüştü.
+**TOPLAM:** 54 mahalle, 972.867 kişi, 46.837 tekil mahalleye atanmış OSM bina izi, **53/54** mahalle için yaklaşık hastane/itfaiye yol mesafesi. **Üsküdar Selimiye Mah.** mahalle temsil noktasından yönlü grafikte uygun bağlantı bulunamadığı/snap limiti aşıldığı için her iki mesafe alanı boş bırakılmıştır. Bu bir sıfır uzaklık veya gerçekten erişimin imkânsız olduğunun kanıtı değildir.
 
-## 2. Açık kaynaklı büyük coğrafi dosyalar (GitHub Actions ZIP)
+Yol mesafesi hesabı: mahalle çokgeni **iç temsil noktası** ve OSM hastane/itfaiye ögesi temsili koordinatları, yol grafında yakın düğümlere (maksimum 1 km snap) bağlanır. Yönlü sürüş yolu grafında en kısa **mesafe** hesaplanır. Gerçek sevk/sürüş süresi, hastane acil servis kullanılabilirliği, kapalı sokak, ambulans istasyonu ve itfaiye garaj girişi doğrulanmış değildir.
 
-Ham OSM geometrileri büyük olduğu için `analysis/datasets` içine yerleştirilmedi; çalışma akışının **Artifacts** bölümündedir:
+**Çok önemli:** `mahalle_54_2026_osm_building_and_access_VERIFIED.csv` içindeki `afad_hazard_status` alanı her mahallede resmi mahalle tehlike değeri hesaplanamadığını belirtir. **Hiçbir AFAD PGA değeri, deprem risk puanı veya bina hasar tahmini uydurulmamıştır.**
 
-- **Üsküdar OSM** (26.730 bina poligonu, 46.540 drivable yönlü yol kenarı, 18.961 yol düğümü, 91 hastane ögesi, 12 itfaiye ögesi): https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/actions/runs/48293250412
-- **Kadıköy OSM** (20.120 bina poligonu, 82 hastane ögesi, 6 itfaiye ögesi; o ilk sorguda yol ağı 502 hatası verdi): https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/actions/runs/48293504628
-- **Kadıköy resmî sağlık CSV / hastane GeoJSON**: https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/actions/runs/48294052106
-- **Kadıköy yol grafı tekrar denemesi**: `.github/workflows/berre-kadikoy-road-retry.yml` (sonuç başarılı olmadan erişim verisi 'tamamlandı' sayılmaz).
+## Doğrudan GitHub kaynakları
 
-Kaynaklar: © OpenStreetMap contributors, ODbL 1.0, otomatik sorgu 9 Aralık 2026; Kadıköy Belediyesi ve İBB kaynakları kendi lisans koşullarına tabidir. Artifakt dosyalarının süreli saklandığı unutulmamalıdır.
+- `analysis/datasets/kadikoy_21_mahalle_osm_tuik_2026.geojson`: 21 Kadıköy gerçek OSM poligonu; resmî Kadıköy Belediyesi SHP değildir.
+- `analysis/datasets/uskudar_mahalle_bilgi_original.geojson`: 33 Üsküdar Belediyesi poligonu.
+- `analysis/datasets/mahalle_population_54_handoff.csv`: 54 nüfus kaydı, birincil anahtar ilçe + kaynak_kodu, kod sistemleri farklıdır.
+- `analysis/datasets/kadikoy_2026_osm_building_and_access.csv`: Kadıköy 21 yoğunluk + OSM yol mesafesi.
+- `analysis/datasets/uskudar_2026_osm_building_and_access.csv`: Üsküdar 33 yoğunluk + OSM yol mesafesi.
+- `analysis/datasets/mahalle_54_2026_osm_building_and_access_VERIFIED.csv`: Tuba'nın 54 satırlı birleşik tablosu.
+- `analysis/datasets/official_healthcare/kadikoy_official_hospitals.geojson`: 2025 Kadıköy belediye CSV'sinden **32 kategori etiketi hastane** kaydı, gerçek enlem/boylam.
+- `analysis/datasets/official_healthcare/kadikoy_saglik_tesisleri_original_2025.csv`: 2.188 kaynak satırlı orijinal resmî sağlık kuruluşu CSV; veteriner, poliklinik ve diğer kategorileri filtrelemeden hastane saymayın.
+- `analysis/datasets/ibb_itfaiye_resmi_adresler_kadikoy_uskudar.csv`: 4 İBB istasyon adı/adresi.
+- `analysis/datasets/ibb_fire_stations_4_osm_geocode_QA.csv`: resmî adreslerin 3'ü OSM istasyon ögesiyle tekil eşleşti, 1'i belirsiz. Bu **İBB resmî koordinatı değildir**.
 
-## 3. Backend alanları
+## Ham OSM veri dosyalarının GitHub Actions ZIP bağlantıları
 
-Birincil teslim tablosu 54 mahallede şu alanları içerir: `id`, `ilce`, `mahalle_adi`, `nufus_2025`, `area_km2_geometry`, `people_per_km2_geometry`, `osm_building_count_unique`, `osm_buildings_per_km2`, `hospital_road_proxy_km`, `fire_station_road_proxy_km`, `road_status`, `building_data_source`, `geometry_source`, `afad_hazard_status`.
+Github'da `Actions` → ilgili çalışmanın `Artifacts` bölümünde coğrafi GeoJSON dosyaları (boyutları GitHub'a doğrudan koymak için büyük) bulunur. Kullanıcıya verilen özel ZIP'te de bulunmaktadır.
 
-- `road_status=distance_computed` yalnızca drivable ağ üzerinden yaklaşık **mesafe** hesabı yapıldığında verilir. **Zaman veya cankurtaran/itfaiye gerçek müdahale süresi değildir.**
-- `road_status=not_available_kadikoy_network_pending` hiçbir yol mesafesi raporlanmadığını gösterir.
-- `road_status=not_reachable_or_snap_limit` Üsküdar'da kaynağa bağlı yol grafı / snapping sınırlılığını ifade eder.
-- `afad_hazard_status=not_computed_official_mahalle_level`: mahalle bazında AFAD parametresi **yoktur**; bu alanın boşluğu gizlenmemelidir.
+- **Üsküdar**: https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/actions/runs/48293250412 (26.730 bina, 18.961 araç-yol düğümü, 46.540 yönlü yol kenarı, 91 OSM hastane, 12 OSM itfaiye).
+- **Kadıköy bina/hastane/itfaiye**: https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/actions/runs/48293504628 (20.120 bina, 82 OSM hastane, 6 OSM itfaiye).
+- **Kadıköy gerçek yol ağı**: https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/actions/runs/48295095957 (**8.507 düğüm, 20.382 yönlü yol kenarı**, OSMnx, 2 km buffer, Overpass failover `overpass.kumi.systems`).
+- Kadıköy resmî sağlık indirme https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/actions/runs/48294052106 .
 
-PostGIS alan geometrisini hazırlamak için `python analysis/prepare_backend_mahalle.py --out data/processed` (local-only birleşik 54 mahalle GeoJSON/CSV üretir).
+## Kodların yeniden çalıştırılması
 
-## 4. Bilimsel sınırlar ve nihai olarak eksik kalanlar
+```bash
+python -m pip install -r analysis/requirements.txt
+python -m pytest analysis/tests -q
 
-1. **Kadıköy araç-yol ağı sonuçları** ancak indirildiğinde hastane/itfaiye yol mesafesi hesaplanabilir.
-2. **AFAD TDTH** özgün Excel'i 14.036 ulusal ızgara noktası içerir. Üsküdar'ın 33 mahalle temsil noktası aynı kaba PGA düğümüne düşüyor; bundan mahalleler arası tehlike / yıkılma / risk sırası **hesaplanamaz**. Orijinal AFAD Excel kamuya açık GitHub'a yüklenmedi (paylaşım izni kontrolü gerekir).
-3. **Bina yaşı, kat sayısı, mühendislik durumu** için 2026 resmi bina bazlı veri sağlanmadı. Tarihî İBB 2016–2017 verisi 2026 mevcut durum yerine kullanılamaz; veri portalı bağlantısına erişim zaman aşımına uğradı.
-4. **İtfaiye istasyonu yerleşkesi / hastane acil kapısı** doğrulanmış araç girişi yoktur. Nominatim kaynaklı üç itfaiye koordinatı İBB'nin resmî koordinatı olarak gösterilmeyecek.
-5. Nihai **0–100 göreli mahalle öncelik endeksi** üretmeye gerek duyulursa bütün girdiler, kaynak doğrulaması ve bilimsel gerekçeli ağırlıklar gerekir. Eksik veri uydurulmayacak; `relative_priority_score_guarded.py` bu durumda hesaplamayı reddeder.
+# Kaynaktaki mahalle poligonlarını/nüfusu yerel birleştirmek:
+python analysis/prepare_backend_mahalle.py --out data/processed
 
-## 5. Yazılım testleri
+# OSM kaynağından sıfırdan bina/sağlık/itfaiye ve yol grafı çekmek:
+python analysis/download_osm_by_actual_boundaries.py --district all
+# Kadıköy yolu ilk Overpass servisinde meşgul olursa:
+python analysis/download_kadikoy_roads_retry.py
+```
 
-Bu dosyalarla gerçekleştirilen **15 sentetik Python birim testi başarılı**; gerçek Üsküdar 33 mahalle için OSM geometrisi, yönlü yol grafı ve nüfus yoğunluğu ile çıktı da elde edildi. Bununla birlikte Tuba'nın veritabanına aktarımı / Ceren'in frontend bağlantıları henüz uçtan uca test edilmedi.
+`analysis/compute_osm_access_and_density.py` ile orijinal OSM GeoJSON bina/yol düğüm/yol kenarı ve hastane/itfaiye kaynaklarından sayım ve mesafe yeniden hesaplanabilir. Kod yalnızca özgün kaynakları işler, eksik veya belirsiz mesafeleri uydurmaz.
 
-**Ana PR:** https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/pull/1 (taslak, `main`e birleştirilmemiş).
+## Backend API ve arayüz için veri şeması
+
+`id` (ilçe:mahalle_kodu), `ilce`, `mahalle_adi`, `nufus_2025`, `area_km2_geometry`, `people_per_km2_geometry`, `osm_building_count_unique`, `osm_buildings_per_km2`, `hospital_road_proxy_km`, `fire_station_road_proxy_km`, `road_status`, `building_data_source`, `geometry_source`, `afad_hazard_status`.
+
+PostGIS için anahtar `id` veya benzersiz `(ilce, mahalle_kodu)`. Tuba ayrı dosyadan `analysis/prepare_backend_mahalle.py` ile yerel 54 geometrili GeoJSON oluşturabilir. Üsküdar'ın bir geometrisi MultiPolygon'dur; PostGIS'te `ST_Multi` kullanın. Ceren kart başlığında "Yaklaşık OSM sürüş yolu mesafesi (km)" ve "OSM bina izi/km²" ifadelerini kullansın.
+
+## Tamamlanması mümkün olmayan, kaynak/otorite onayı isteyen noktalar
+
+1. **AFAD mahalle tehlike değerleri**: kullanıcıdan gelen orijinal AFAD TDTH Excel (14.036 koordinat, yaklaşık 0,1° ızgara) Üsküdar 33 mahalle için aynı en yakın PGA noktası veriyor. İki ilçeye güvenilir, mahalle ölçekli resmî tehlike/risk puanı vermek için AFAD'ın onaylı daha ayrıntılı konum bazlı çıktısı veya yeterli çözünürlüklü, izinli katmanı gerekir. Bu veri **GitHub'a yüklenmemiştir**.
+2. **Gerçek bina kırılganlığı**: bina yaşı, kat sayısı, taşıyıcı sistem ve mühendislik güvenliği hakkında doğrulanmış kayıt yok. OSM bina sayısı binanın hasar olasılığı değildir.
+3. **Hastane/itfaiye gerçek müdahale süresi**: sağlık tesislerinin acil servis/kabul durumu ve tesis girişleri ile trafik/erişim uygunluğu doğrulanmadı. Çıktılar yalnızca en kısa OSM yol ağı **mesafe vekilidir**.
+4. **Kadıköy belediye orijinal SHP**: eksik .dbf/.shx/.prj yayımlanmadığından yerine alternatif **OSM** kaynak gösterilerek kullanıldı; Kadıköy 2025 cinsiyet sütunlarında altı aritmetik tutarsızlık sürüyor (toplam nüfuslar OSM/TÜİK ile eşleşti).
+5. **Üsküdar Selimiye**: OSM yönlü graf veya düğüme bağlama kısıtından ötürü hastane/itfaiye uzaklıkları boş. Geometri poligonlarında önceki kontrollerde 7 küçük örtüşme var.
+
+**Nihai öncelik puanlama:** `analysis/relative_priority_score_guarded.py` ancak tüm 54 mahallenin özgün, doğrulanmış AFAD nokta girdileri, diğer ölçütler ve yazılı gerekçeli ağırlıklar verilirse 0–100 **göreli alan önceliği** hesaplar; yokken skor üretmez. Bu resmî AFAD deprem risk tahmini değildir.
+
+İBB'nin 2016–17 tarihli yapı verisine erişim GitHub Actions'da da `data.ibb.gov.tr` bağlantı zaman aşımı verdi; güncel bina güvenliği envanteri diye kullanılmadı.
+
+## Kaynak ve lisans atıfları
+- © OpenStreetMap contributors, ODbL 1.0 (OSM 9 Aralık 2026) https://www.openstreetmap.org/copyright
+- Topografya v2026.12.0, OSM/Kadıköy: https://github.com/topografya/veri/tree/yayin/mahalle/34
+- Kadıköy Belediyesi 2025 nüfus, CC BY 4.0: https://acikveri.kadikoy.bel.tr/tr/dataset/mahalle-nufuslarinin-cinsiyete-gore-dagilimi
+- Kadıköy Belediyesi sağlık tesisleri 2025, CC BY 4.0: https://acikveri.kadikoy.bel.tr/tr/dataset/kadikoy-ilcesi-saglik-kurum-ve-kuruluslarina-iliskin-bilgiler
+- Üsküdar Belediyesi GeoJSON, ULASAV: https://acikveri.uskudar.bel.tr/dataset/uskudar-mahalle-bilgi-hairtasi
+- İstanbul İtfaiyesi resmi istasyon listesi: https://itfaiye.ibb.gov.tr/m/tr/istasyonlar.html
+- AFAD TDTH haritası: https://tdth.afad.gov.tr/
+
+**Takım PR:** https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/pull/1 — taslak; `main`e birleştirilmedi.
