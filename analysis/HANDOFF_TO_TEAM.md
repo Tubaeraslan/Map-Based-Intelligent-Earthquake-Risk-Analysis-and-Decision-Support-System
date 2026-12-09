@@ -30,3 +30,12 @@
 4. More spatially resolved original AFAD hazard data with permissions and documented measurement/sampling method.
 
 Sources: https://acikveri.uskudar.bel.tr/dataset/uskudar-mahalle-bilgi-hairtasi ; https://acikveri.uskudar.bel.tr/dataset/uskudar-da-mahalle-nufuslari ; https://acikveri.kadikoy.bel.tr/tr/dataset/kadikoy-ilcesindeki-mahalle-sinirlari ; https://tdth.afad.gov.tr/
+
+
+## ADDENDUM — verified historical neighbourhood scenario data (2026-12-09)
+- New model output: `analysis/datasets/ibb_mw75_54_mahalle_senaryo_2019_public_mirror_crosschecked.csv`.
+- 54 neighbourhood rows, strictly `(district, UAVT code)` linked to existing 2025 neighbourhood dataset. Model **date is 2019**, Mw 7.5 **nighttime**, source authority İBB–Kandilli (open data publicly mirrored, original direct CKAN endpoint timed out).
+- Kadıköy 21 rows: 208 very-heavy + 505 heavy = 713 estimated severely damaged buildings, scenario deaths 190.
+- Üsküdar 33 rows: 146 very-heavy + 493 heavy = 639 estimated severely damaged buildings, deaths 95. Cross-checked Üsküdar official report Table 5-1.
+- This is **not AFAD-RED data, not actual post-event damage, not a 2026 building safety classification**, and should not be described as a validated 0–100 official earthquake risk score.
+- Details: `analysis/datasets/AFAD_VE_IBB_MAHALLE_SENARYO_2026-12-09.md`. Join by original UAVT code; UI layer disclaimer mandatory.
