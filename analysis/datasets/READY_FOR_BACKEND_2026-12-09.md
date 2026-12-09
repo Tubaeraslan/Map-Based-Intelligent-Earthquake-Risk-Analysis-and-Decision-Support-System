@@ -87,3 +87,12 @@ PostGIS için anahtar `id` veya benzersiz `(ilce, mahalle_kodu)`. Tuba ayrı dos
 - AFAD TDTH haritası: https://tdth.afad.gov.tr/
 
 **Takım PR:** https://github.com/Tubaeraslan/Map-Based-Intelligent-Earthquake-Risk-Analysis-and-Decision-Support-System/pull/1 — taslak; `main`e birleştirilmedi.
+
+
+## YENİ 54 mahalle deprem senaryo hasar/kayıp katmanı — 2026-12-09
+- İBB–Kandilli **2019 Mw=7,5 gece senaryosu** verileri **54 mahallede** hazır. CSV: `analysis/datasets/ibb_mw75_54_mahalle_senaryo_2019_public_mirror_crosschecked.csv`.
+- **İBB resmî çalışma, AFAD-RED resmî sonucu değildir.** Kamuya açık İBB veri setini yeniden yayımlayan üçüncü taraf kopyasından `(ilce, UAVT kodu)` üzerinden 54/54 doğrulanarak oluşturuldu; Üsküdar İBB kitapçığı 146 çok ağır + 493 ağır hasar toplamıyla çapraz doğrulandı.
+- Kaynak/tarih ve yöntemi açıklayan belge: `analysis/datasets/AFAD_VE_IBB_MAHALLE_SENARYO_2026-12-09.md`.
+- Kadıköy: 713; Üsküdar: 639 **ağır+çok ağır bina hasarı senaryo tahmini**. Gece senaryosu can kaybı sırasıyla **190 ve 95**. 2019 model sonuçları 2025 nüfusunu güncellemek için yeniden hesaplanmadı.
+- **Tuba**, mevcut `(ilce, mahalle_kaynak_kodu)` anahtarına CSV'yi eklesin. **Ceren**, katman başlığını `İBB 2019 Gece Deprem Senaryosu` yapıp 2026 gerçek risk veya AFAD puanı olmadığını ekranda göstersin.
+- Bir önceki AFAD bilgi eksikliği kısmen *farklı kurumun, açık kaynaklı senaryo kayıp modelini ekleyerek* giderildi; AFAD'ın kamuya açık olmayan mahalle puanı erişilmiş gibi gösterilmemelidir.
