@@ -1,0 +1,30 @@
+name: Berre IBB fire station OSM position QA
+on:
+  workflow_dispatch:
+  push:
+    branches: [berre]
+    paths:
+      - '.github/workflows/berre-fire-stations.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  geocode-fire-stations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'requests>=2.31,<3'
+      - name: Obtain only actual OSM fire-station POI matches
+        run: python analysis/geocode_ibb_fire_stations.py
+      - name: Archive source-matched station coordinates and QA status
+        uses: actions/upload-artifact@v4
+        with:
+          name: ibb-fire-station-osm-positions
+          path: data/raw/ibb_fire_stations_geocode/
+          retention-days: 30
+          if-no-files-found: error
