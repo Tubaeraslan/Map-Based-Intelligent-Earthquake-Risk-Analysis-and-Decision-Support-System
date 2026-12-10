@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -98,12 +99,98 @@ class GeoJSONFeatureCollection(BaseModel):
     metadata: FeatureCollectionMetadata
 
 
+class OSMGeoJSONFeature(BaseModel):
+    type: Literal["Feature"]
+    geometry: dict[str, Any]
+    properties: dict[str, Any]
+
+
+class OSMFeatureCollectionMetadata(BaseModel):
+    count: int
+    bbox: list[float]
+    limit: int
+    truncated: bool
+    notes: list[str]
+
+
+class OSMGeoJSONFeatureCollection(BaseModel):
+    type: Literal["FeatureCollection"]
+    features: list[OSMGeoJSONFeature]
+    metadata: OSMFeatureCollectionMetadata
+
+
 NOTES = [
     "OSM building footprints may be incomplete and do not describe structural safety.",
     "Hospital and fire-station values are approximate OSM road-distance proxies, not response times.",
     "The 2019 İBB–KRDAE Mw 7.5 night scenario is a historical model estimate, not observed damage or an AFAD risk score.",
     "A null distance means unavailable in the source analysis; it is not zero.",
 ]
+
+OSM_NOTES = [
+    "© OpenStreetMap contributors; ODbL 1.0.",
+    "OSM completeness may vary; building footprints do not describe structural safety.",
+    "Road edges are a directed road-network dataset, not traffic, closure, or response-time data.",
+    "The bbox selects intersecting features; returned geometries are not clipped to it.",
+]
+
+OSM_LAYER_QUERIES = {
+    "buildings": """
+        WITH bounds AS (
+            SELECT ST_MakeEnvelope(%s, %s, %s, %s, 4326) AS geom
+        )
+        SELECT
+            b.source_batch_id,
+            b.osm_element,
+            b.osm_id,
+            b.attributes,
+            ST_AsGeoJSON(b.geom) AS geometry
+        FROM osm_buildings AS b
+        CROSS JOIN bounds
+        WHERE b.geom && bounds.geom
+            AND ST_Intersects(b.geom, bounds.geom)
+        ORDER BY b.source_batch_id, b.osm_element, b.osm_id
+        LIMIT %s
+    """,
+    "facilities": """
+        WITH bounds AS (
+            SELECT ST_MakeEnvelope(%s, %s, %s, %s, 4326) AS geom
+        )
+        SELECT
+            f.source_batch_id,
+            f.facility_type,
+            f.osm_element,
+            f.osm_id,
+            f.attributes,
+            ST_AsGeoJSON(f.geom) AS geometry
+        FROM osm_facilities AS f
+        CROSS JOIN bounds
+        WHERE f.facility_type = %s
+            AND f.geom && bounds.geom
+            AND ST_Intersects(f.geom, bounds.geom)
+        ORDER BY f.source_batch_id, f.osm_element, f.osm_id
+        LIMIT %s
+    """,
+    "roads": """
+        WITH bounds AS (
+            SELECT ST_MakeEnvelope(%s, %s, %s, %s, 4326) AS geom
+        )
+        SELECT
+            e.source_batch_id,
+            e.u,
+            e.v,
+            e.edge_key AS key,
+            e.oneway,
+            e.length_m,
+            e.attributes,
+            ST_AsGeoJSON(e.geom) AS geometry
+        FROM osm_road_edges AS e
+        CROSS JOIN bounds
+        WHERE e.geom && bounds.geom
+            AND ST_Intersects(e.geom, bounds.geom)
+        ORDER BY e.source_batch_id, e.u, e.v, e.edge_key
+        LIMIT %s
+    """,
+}
 
 
 def _database_config() -> dict[str, Any]:
@@ -273,6 +360,120 @@ def _read_features(
     return features
 
 
+def _parse_bbox(bbox: str) -> tuple[float, float, float, float]:
+    try:
+        coordinates = [float(value.strip()) for value in bbox.split(",")]
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=422,
+            detail="bbox must contain four comma-separated numbers: west,south,east,north",
+        ) from exc
+
+    if len(coordinates) != 4 or not all(math.isfinite(value) for value in coordinates):
+        raise HTTPException(
+            status_code=422,
+            detail="bbox must contain four finite numbers: west,south,east,north",
+        )
+
+    west, south, east, north = coordinates
+    if (
+        not -180 <= west <= 180
+        or not -180 <= east <= 180
+        or not -90 <= south <= 90
+        or not -90 <= north <= 90
+        or west >= east
+        or south >= north
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="bbox coordinates must be valid EPSG:4326 bounds with west < east and south < north",
+        )
+    return west, south, east, north
+
+
+def _read_osm_layer(
+    layer: Literal["buildings", "facilities", "roads"],
+    bbox: tuple[float, float, float, float],
+    limit: int,
+    facility_type: Optional[Literal["hospital", "fire_station"]] = None,
+) -> tuple[list[OSMGeoJSONFeature], bool]:
+    if layer == "facilities":
+        if facility_type is None:
+            raise ValueError("facility_type is required for the facilities layer")
+        params = (*bbox, facility_type, limit + 1)
+    else:
+        params = (*bbox, limit + 1)
+
+    try:
+        with psycopg.connect(**_database_config()) as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(OSM_LAYER_QUERIES[layer], params)
+                rows = cursor.fetchall()
+    except (psycopg.Error, RuntimeError, ValueError) as exc:
+        logger.exception("Database query for OSM %s layer failed", layer)
+        raise HTTPException(
+            status_code=503,
+            detail="OSM layer database is unavailable or not configured",
+        ) from exc
+
+    truncated = len(rows) > limit
+    features = []
+    for row in rows[:limit]:
+        properties = {
+            "source_batch_id": row["source_batch_id"],
+            "attributes": row["attributes"],
+        }
+        if layer == "buildings":
+            properties.update(
+                osm_element=row["osm_element"],
+                osm_id=row["osm_id"],
+            )
+        elif layer == "facilities":
+            properties.update(
+                facility_type=row["facility_type"],
+                osm_element=row["osm_element"],
+                osm_id=row["osm_id"],
+            )
+        else:
+            properties.update(
+                u=row["u"],
+                v=row["v"],
+                key=row["key"],
+                oneway=row["oneway"],
+                length_m=row["length_m"],
+            )
+
+        features.append(
+            OSMGeoJSONFeature(
+                type="Feature",
+                geometry=json.loads(row["geometry"]),
+                properties=properties,
+            )
+        )
+    return features, truncated
+
+
+def _osm_feature_collection(
+    layer: Literal["buildings", "facilities", "roads"],
+    bbox_value: str,
+    limit: int,
+    facility_type: Optional[Literal["hospital", "fire_station"]] = None,
+) -> OSMGeoJSONFeatureCollection:
+    bbox = _parse_bbox(bbox_value)
+    features, truncated = _read_osm_layer(layer, bbox, limit, facility_type)
+    return OSMGeoJSONFeatureCollection(
+        type="FeatureCollection",
+        features=features,
+        metadata=OSMFeatureCollectionMetadata(
+            count=len(features),
+            bbox=list(bbox),
+            limit=limit,
+            truncated=truncated,
+            notes=OSM_NOTES,
+        ),
+    )
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     try:
@@ -300,6 +501,49 @@ def list_neighborhoods(
             notes=NOTES,
         ),
     )
+
+
+@app.get(
+    "/api/v1/layers/buildings",
+    response_model=OSMGeoJSONFeatureCollection,
+)
+def list_osm_buildings(
+    bbox: str = Query(
+        ...,
+        description="EPSG:4326 bounds in west,south,east,north order",
+    ),
+    limit: int = Query(default=1000, ge=1, le=5000),
+) -> OSMGeoJSONFeatureCollection:
+    return _osm_feature_collection("buildings", bbox, limit)
+
+
+@app.get(
+    "/api/v1/layers/facilities",
+    response_model=OSMGeoJSONFeatureCollection,
+)
+def list_osm_facilities(
+    bbox: str = Query(
+        ...,
+        description="EPSG:4326 bounds in west,south,east,north order",
+    ),
+    facility_type: Literal["hospital", "fire_station"] = Query(...),
+    limit: int = Query(default=1000, ge=1, le=5000),
+) -> OSMGeoJSONFeatureCollection:
+    return _osm_feature_collection("facilities", bbox, limit, facility_type)
+
+
+@app.get(
+    "/api/v1/layers/roads",
+    response_model=OSMGeoJSONFeatureCollection,
+)
+def list_osm_roads(
+    bbox: str = Query(
+        ...,
+        description="EPSG:4326 bounds in west,south,east,north order",
+    ),
+    limit: int = Query(default=1000, ge=1, le=5000),
+) -> OSMGeoJSONFeatureCollection:
+    return _osm_feature_collection("roads", bbox, limit)
 
 
 @app.get(

@@ -56,3 +56,71 @@ def test_list_rejects_unknown_district():
     response = client.get("/api/v1/neighborhoods?district=Istanbul")
 
     assert response.status_code == 422
+
+
+def osm_feature():
+    return {
+        "type": "Feature",
+        "geometry": {"type": "Point", "coordinates": [29.05, 41.02]},
+        "properties": {
+            "source_batch_id": "osm_uskudar_2026_12_09",
+            "facility_type": "hospital",
+            "osm_element": "node",
+            "osm_id": 123,
+            "attributes": {"amenity": "hospital", "name": "Test Hospital"},
+        },
+    }
+
+
+def test_osm_layer_returns_geojson_and_truncation_metadata():
+    with patch(
+        "app.main._read_osm_layer",
+        return_value=([osm_feature()], True),
+    ) as read:
+        response = client.get(
+            "/api/v1/layers/facilities"
+            "?bbox=29.0,40.9,29.1,41.1&facility_type=hospital&limit=1"
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["type"] == "FeatureCollection"
+    assert body["features"][0]["properties"]["attributes"]["amenity"] == "hospital"
+    assert body["metadata"]["count"] == 1
+    assert body["metadata"]["bbox"] == [29.0, 40.9, 29.1, 41.1]
+    assert body["metadata"]["limit"] == 1
+    assert body["metadata"]["truncated"] is True
+    assert any("ODbL" in note for note in body["metadata"]["notes"])
+    read.assert_called_once_with(
+        "facilities",
+        (29.0, 40.9, 29.1, 41.1),
+        1,
+        "hospital",
+    )
+
+
+def test_osm_layer_rejects_invalid_bbox_before_database_query():
+    with patch("app.main._read_osm_layer") as read:
+        response = client.get("/api/v1/layers/buildings?bbox=29,41,28,42")
+
+    assert response.status_code == 422
+    read.assert_not_called()
+
+
+def test_osm_layer_enforces_hard_limit():
+    with patch("app.main._read_osm_layer") as read:
+        response = client.get(
+            "/api/v1/layers/roads?bbox=29,40,30,42&limit=5001"
+        )
+
+    assert response.status_code == 422
+    read.assert_not_called()
+
+
+def test_osm_facilities_rejects_unknown_type():
+    response = client.get(
+        "/api/v1/layers/facilities"
+        "?bbox=29,40,30,42&facility_type=clinic"
+    )
+
+    assert response.status_code == 422
