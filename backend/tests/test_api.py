@@ -124,3 +124,32 @@ def test_osm_facilities_rejects_unknown_type():
     )
 
     assert response.status_code == 422
+
+
+def test_cors_preflight_allows_local_frontend_origin():
+    response = client.options(
+        "/api/v1/layers/buildings",
+        headers={
+            "Origin": "http://localhost:5173",
+            "Access-Control-Request-Method": "GET",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5173"
+    assert "GET" in response.headers["access-control-allow-methods"]
+    assert response.headers.get("access-control-allow-credentials") != "true"
+
+
+def test_cors_preflight_rejects_unconfigured_origin():
+    response = client.options(
+        "/api/v1/layers/buildings",
+        headers={
+            "Origin": "https://unapproved.example",
+            "Access-Control-Request-Method": "GET",
+        },
+    )
+
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers

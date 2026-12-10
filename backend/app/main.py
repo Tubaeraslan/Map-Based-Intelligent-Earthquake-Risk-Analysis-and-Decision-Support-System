@@ -5,16 +5,59 @@ import logging
 import math
 from pathlib import Path
 from typing import Any, Literal, Optional
+from urllib.parse import urlsplit
 
 import psycopg
 from dotenv import dotenv_values
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from psycopg.rows import dict_row
 
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIO_CODE = "ibb_2019_mw7_5_night"
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+)
 logger = logging.getLogger(__name__)
+
+
+def _cors_origins() -> list[str]:
+    configured = dotenv_values(ROOT / ".env").get("CORS_ORIGINS")
+    if configured is None:
+        return list(DEFAULT_CORS_ORIGINS)
+    if not isinstance(configured, str):
+        raise RuntimeError("CORS_ORIGINS must be a comma-separated origin list")
+
+    origins = []
+    for value in configured.split(","):
+        origin = value.strip().rstrip("/")
+        if not origin:
+            continue
+        try:
+            parsed = urlsplit(origin)
+            valid_port = parsed.port
+        except ValueError as exc:
+            raise RuntimeError(f"Invalid CORS origin: {origin!r}") from exc
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path
+            or parsed.query
+            or parsed.fragment
+            or "*" in parsed.netloc
+            or (valid_port is not None and not 1 <= valid_port <= 65535)
+        ):
+            raise RuntimeError(f"Invalid CORS origin: {origin!r}")
+        origins.append(origin)
+
+    if not origins:
+        raise RuntimeError("CORS_ORIGINS must contain at least one valid origin")
+    return list(dict.fromkeys(origins))
+
 
 app = FastAPI(
     title="Mahalle Deprem Öncelik Analizi API",
@@ -23,6 +66,13 @@ app = FastAPI(
         "ayrı etiketlenmiş 2019 İBB senaryo verisini sunar."
     ),
     version="0.1.0",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_cors_origins(),
+    allow_credentials=False,
+    allow_methods=["GET"],
+    allow_headers=["Accept", "Content-Type"],
 )
 
 

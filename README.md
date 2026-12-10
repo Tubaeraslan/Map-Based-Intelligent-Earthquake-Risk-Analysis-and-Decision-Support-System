@@ -80,6 +80,8 @@ Docker Desktop ve Python 3 kurulu olsun. Proje kökünden tek komutla ilk kurulu
 
 Komut sanal ortamı ve gerekli backend/veritabanı Python paketlerini hazırlar; `.env` yoksa yerel kullanım için rastgele parola üretir; Git'te tutulan, SHA-256 ile doğrulanan veri arşivlerini `data/raw/` altına açar; PostGIS'i başlatır; 001–003 şemalarını uygular ve mahalle metriklerini, tarihsel İBB senaryosunu ve OSM katmanlarını içe aktarır. `.env` Git'e gönderilmez. Var olan `.env` içindeki `POSTGRES_PASSWORD` boş veya örnek parola ise önce yerel bir parola belirleyin.
 
+Geliştirme arayüzü için varsayılan CORS origin'leri `http://localhost:5173` ve `http://127.0.0.1:5173`'tür. Frontend farklı bir origin/portta veya production'da çalışırsa `.env` içindeki `CORS_ORIGINS` değerini virgülle ayrılmış tam origin listesiyle güncelleyin (ör. `https://harita.example.edu`). Wildcard origin kullanılmaz.
+
 Arşivler `data/bootstrap/` altında tutulur; OSM GeoJSON'ların açılmış kopyaları `data/raw/` altında kalır ve Git'e eklenmez. Arşiv SHA-256 ve kaynak/lisans bilgileri `analysis/datasets/DATA_SOURCES.md` içinde kayıtlıdır. İçeri aktarma transaction kullanır ve aynı verilerle tekrar çalıştırılabilir. Mahalle, metrik ve senaryo tabloları ayrı tutulur; eksik mesafeler `NULL` kalır ve senaryo tahminleri AFAD skoru veya güncel hasar gözlemi olarak sunulmaz.
 
 Kurulum tamamlandıktan sonra API'yi proje kökünden başlatın:
