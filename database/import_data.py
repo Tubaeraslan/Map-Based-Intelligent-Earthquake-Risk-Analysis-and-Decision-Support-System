@@ -8,7 +8,7 @@ import math
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BOUNDARIES = ROOT / "data/processed/mahalle_54_backend_LOCAL.geojson"
+BOUNDARIES = ROOT / "data/bootstrap/neighborhoods_54.geojson"
 METRICS = ROOT / "analysis/datasets/mahalle_54_2026_osm_building_and_access_VERIFIED.csv"
 SCENARIOS = ROOT / "analysis/datasets/ibb_mw75_54_mahalle_senaryo_2019_public_mirror_crosschecked.csv"
 
@@ -77,8 +77,8 @@ def _number(row: dict, field: str, dataset: str, *, nullable: bool = False):
 def load_and_validate_inputs() -> tuple[list[dict], list[dict], list[dict]]:
     if not BOUNDARIES.is_file():
         raise FileNotFoundError(
-            f"Generated GeoJSON not found: {BOUNDARIES}. "
-            "Run analysis/prepare_backend_mahalle.py first."
+            f"Bundled neighbourhood GeoJSON not found: {BOUNDARIES}. "
+            "Restore the tracked data/bootstrap bundle."
         )
     with BOUNDARIES.open(encoding="utf-8") as stream:
         geojson = json.load(stream)

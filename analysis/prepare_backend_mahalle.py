@@ -1,9 +1,11 @@
 """Unify 54 authentic municipality/OSM neighborhood polygons for local PostGIS import.
 
-Two source GeoJSON datasets are in analysis/datasets/. Output is LOCAL under
-data/processed, ignored by Git until mixed-data licence terms are reviewed.
-Population is original reported 2025 total, never reconstructed from
-inconsistent Kadıköy female/male columns. No AFAD risk value is created.
+Two source GeoJSON datasets are in analysis/datasets/. The generated working
+output under data/processed remains local and ignored by Git. The reviewed,
+attributed baseline for backend setup is maintained separately under
+data/bootstrap. Population is the original reported 2025 total, never
+reconstructed from inconsistent Kadıköy female/male columns. No AFAD risk
+value is created.
 """
 from __future__ import annotations
 import argparse
@@ -66,7 +68,7 @@ def produce(output: Path):
     if all_gdf.nufus_2025.sum()!=972867:
         raise ValueError("Population total mismatch")
     output.mkdir(parents=True,exist_ok=True)
-    # Optional local-only derived database; do not upload without licence check.
+    # Keep generated working files local; the reviewed backend seed is separate.
     all_gdf.to_file(output/"mahalle_54_backend_LOCAL.geojson",driver="GeoJSON",index=False)
     all_gdf.drop(columns="geometry").to_csv(
         output/"mahalle_54_backend_LOCAL.csv",index=False,encoding="utf-8-sig"

@@ -70,53 +70,28 @@ Parolaları, erişim anahtarlarını ve `.env` dosyalarını GitHub'a göndermey
 
 Backend ve frontend henüz başlatılmadı. Her klasörün kurulum ve çalıştırma komutları, ilgili uygulama iskeleti eklendiğinde bu bölüme yazılacaktır.
 
-### Yerel PostgreSQL/PostGIS veritabanı
+### İlk yerel kurulum (PostGIS ve veriler)
 
-PostgreSQL/PostGIS'i yerel geliştirme için Docker ile çalıştırmak üzere Docker Desktop'ı kurup açın. Proje kökünde `.env.example` dosyasını `.env` olarak kopyalayın ve `POSTGRES_PASSWORD` değerini yerel bir parola ile değiştirin. `.env` dosyasını Git'e eklemeyin.
-
-```bash
-cp .env.example .env
-docker compose up -d
-docker compose ps
-docker compose exec db psql -U tuba -d earthquake_risk -c "SELECT PostGIS_Full_Version();"
-```
-
-Bağlantı bilgileri: host `localhost`, port `5432`, veritabanı `earthquake_risk`, kullanıcı `tuba`; parola `.env` dosyasındadır. İlk kurulumda `database/init/001-enable-postgis.sql` PostGIS eklentisini etkinleştirir. Veriler Docker'ın `postgis_data` kalıcı volume'unda saklanır; `docker compose down` konteyneri durdurur ama bu volume'u silmez. `docker compose down -v` volume'daki veritabanı verilerini de siler.
-
-PostGIS sürüm sorgusu başarılı olduktan sonra mahalle tablosunu oluşturun. Bu adım henüz veri yüklemez:
+Docker Desktop ve Python 3 kurulu olsun. Proje kökünden tek komutla ilk kurulumu başlatın:
 
 ```bash
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U tuba -d earthquake_risk < database/schema/001_neighborhoods.sql
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U tuba -d earthquake_risk < database/schema/002_analysis_data.sql
-docker compose exec -T db psql -v ON_ERROR_STOP=1 -U tuba -d earthquake_risk < database/schema/003_osm_layers.sql
+./scripts/setup_local.sh
 ```
 
-54 mahalle GeoJSON'unu, OSM ölçümlerini ve tarihsel İBB senaryo verisini doğrulayıp içe aktarmak için:
+Komut sanal ortamı ve gerekli backend/veritabanı Python paketlerini hazırlar; `.env` yoksa yerel kullanım için rastgele parola üretir; Git'te tutulan, SHA-256 ile doğrulanan veri arşivlerini `data/raw/` altına açar; PostGIS'i başlatır; 001–003 şemalarını uygular ve mahalle metriklerini, tarihsel İBB senaryosunu ve OSM katmanlarını içe aktarır. `.env` Git'e gönderilmez. Var olan `.env` içindeki `POSTGRES_PASSWORD` boş veya örnek parola ise önce yerel bir parola belirleyin.
 
-```bash
-python -m pip install -r database/requirements.txt
-python database/import_data.py
-python database/import_data.py --apply
-```
+Arşivler `data/bootstrap/` altında tutulur; OSM GeoJSON'ların açılmış kopyaları `data/raw/` altında kalır ve Git'e eklenmez. Arşiv SHA-256 ve kaynak/lisans bilgileri `analysis/datasets/DATA_SOURCES.md` içinde kayıtlıdır. İçeri aktarma transaction kullanır ve aynı verilerle tekrar çalıştırılabilir. Mahalle, metrik ve senaryo tabloları ayrı tutulur; eksik mesafeler `NULL` kalır ve senaryo tahminleri AFAD skoru veya güncel hasar gözlemi olarak sunulmaz.
 
-İlk komut yalnızca veri dosyalarını doğrular; `--apply` olmadan veritabanına yazmaz. İçe aktarma işlemi transaction kullanır ve aynı veriyle tekrar çalıştırıldığında mevcut satırları günceller. Veritabanında mahalleler, OSM ölçümleri ve 2019 İBB senaryo sonuçları ayrı tablolardadır. Eksik yol mesafeleri SQL `NULL` olarak kalır; senaryo tahminleri AFAD skoru veya güncel hasar gözlemi olarak sunulmaz.
-
-`003_osm_layers.sql`, Berre'nin mevcut OSM teslimlerinin kaynak/artefact kayıtlarını ve bina, tesis, yol düğümü, yönlü yol kenarı tablolarını oluşturur. `database/import_osm_layers.py` bu tablolara ham katman satırlarını yükler. Yerel OSM dosyaları `data/raw/osm/berre_2026-12-09/` altındadır ve `.gitignore` nedeniyle Git'e eklenmez. Kadıköy bina/tesis artefact'ı kısmi olarak işaretlidir; yol ağı ayrı başarılı artefact'tan gelir. OSM verisini yeniden dağıtırken ODbL atfını koruyun; ham katman tablolarını elle doldurmayın.
-
-Ham OSM katmanlarını doğrulayıp içe aktarmak için proje kökünde sanal ortamı etkinleştirin. İlk komut yalnızca dosyaları doğrular; veritabanına yazmaz:
+Kurulum tamamlandıktan sonra API'yi proje kökünden başlatın:
 
 ```bash
 source .venv/bin/activate
-python database/import_osm_layers.py
+uvicorn app.main:app --reload --app-dir backend
 ```
 
-Dry-run beklenen kaynak/kayıt sayılarını gösterirse ve PostGIS çalışıyorsa gerçek importu çalıştırın:
+Bağlantı bilgileri: host `localhost`, port `5432`, veritabanı `earthquake_risk`, kullanıcı `tuba`; parola yerel `.env` dosyasındadır. Veritabanı Docker'ın `postgis_data` volume'unda kalıcıdır. `docker compose down` veriyi korur; `docker compose down -v` volume'u ve veritabanını siler. Kurulum komutu Docker servislerini başlatır ancak API sunucusunu başlatmaz.
 
-```bash
-python database/import_osm_layers.py --apply
-```
-
-Import tek transaction kullanır; tekrar çalıştırıldığında yalnızca bu üç OSM kaynak grubunu yeniler. Mevcut mahalle, metrik ve 2019 senaryo tablolarına yazmaz. Toplam doğrulama beklentileri 46.850 bina, 173 hastane, 18 itfaiye, 27.468 yol düğümü ve 66.922 yönlü yol kenarıdır. Mahalle metriklerindeki 46.837 bina sayısı mahallelere atanabilen izleri sayar; ham OSM toplamıyla aynı ölçüm değildir.
+OSM katman importer'ını tek başına doğrulamak için `source .venv/bin/activate` sonrasında `python database/import_osm_layers.py` çalıştırın (dry-run); `--apply` doğrulanan katmanları PostGIS'e yazar. Beklenen OSM toplamları 46.850 bina, 173 hastane, 18 itfaiye, 27.468 yol düğümü ve 66.922 yönlü yol kenarıdır. Mahalle metriklerindeki 46.837 bina sayısı mahallelere atanabilen izleri sayar; ham OSM toplamıyla aynı ölçüm değildir.
 
 ### Backend API
 
