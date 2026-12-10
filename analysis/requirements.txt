@@ -1,0 +1,10 @@
+geopandas>=1.0,<2.0
+osmnx>=2.0,<3.0
+pandas>=2.2,<3.0
+shapely>=2.0,<3.0
+pyproj>=3.6,<4.0
+pyogrio>=0.9,<1.0
+pyshp>=2.3,<3.0
+networkx>=3.2,<4.0
+scipy>=1.12,<2.0
+pytest>=8,<10

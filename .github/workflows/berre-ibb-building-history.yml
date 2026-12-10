@@ -1,0 +1,30 @@
+name: Berre original IBB historical building data
+on:
+  workflow_dispatch:
+  push:
+    branches: [berre]
+    paths:
+      - '.github/workflows/berre-ibb-building-history.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  download-ibb-original:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install 'requests>=2.31,<3'
+      - name: Download IBB original historical municipal building stock
+        run: python analysis/download_ibb_historical_buildings.py
+      - name: Archive source and provenance
+        uses: actions/upload-artifact@v4
+        with:
+          name: ibb-original-2017-building-counts
+          path: data/raw/ibb_historical_buildings/
+          retention-days: 30
+          if-no-files-found: error

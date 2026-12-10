@@ -1,0 +1,12 @@
+{
+  "publisher": "Kadıköy Belediyesi; original İBB source",
+  "source_url": "https://acikveri.kadikoy.bel.tr/dataset/82f31278-0418-4727-a282-d13260903434/resource/6354e0f8-d166-4525-9457-6028c24d1a48/download/kadikoy-ilcesi-saglik-tesisleri.csv",
+  "license": "CC BY 4.0 (attribution required)",
+  "download_utc": "2026-12-09T11:42:27.933515+00:00",
+  "source_sha256": "018d3251b6778a3e89044ad44240e41888318af0a7166dfb40317ebb49ba9874",
+  "input_records": 2188,
+  "hospital_records_with_coordinates": 32,
+  "excluded_bad_coordinate_rows": 0,
+  "classification_rule": "hospital category, no veterinarians",
+  "warning": "Contains facilities not necessarily open today or providing emergency care; validate entrances, services and status before access modelling."
+}

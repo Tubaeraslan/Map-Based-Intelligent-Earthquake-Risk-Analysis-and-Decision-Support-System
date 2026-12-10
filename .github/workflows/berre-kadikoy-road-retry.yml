@@ -1,0 +1,30 @@
+name: Berre Kadikoy actual OSM driving roads fallback
+on:
+  workflow_dispatch:
+  push:
+    branches: [berre]
+    paths:
+      - '.github/workflows/berre-kadikoy-road-retry.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  download-roads:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r analysis/requirements.txt
+      - name: Download OSM roads with failover and source metadata
+        run: timeout 640 python analysis/download_kadikoy_roads_retry.py
+      - name: Preserve routable road nodes and edges as ZIP artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kadikoy-2026-osm-real-roads
+          path: data/raw/osm/kadikoy/
+          retention-days: 30
+          if-no-files-found: error

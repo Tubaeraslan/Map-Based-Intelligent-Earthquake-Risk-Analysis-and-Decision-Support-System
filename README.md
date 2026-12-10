@@ -69,3 +69,32 @@ Parolaları, erişim anahtarlarını ve `.env` dosyalarını GitHub'a göndermey
 ## Kurulum ve çalıştırma
 
 Backend ve frontend henüz başlatılmadı. Her klasörün kurulum ve çalıştırma komutları, ilgili uygulama iskeleti eklendiğinde bu bölüme yazılacaktır.
+
+### İlk yerel kurulum (PostGIS ve veriler)
+
+Docker Desktop ve Python 3 kurulu olsun. Proje kökünden tek komutla ilk kurulumu başlatın:
+
+```bash
+./scripts/setup_local.sh
+```
+
+Komut sanal ortamı ve gerekli backend/veritabanı Python paketlerini hazırlar; `.env` yoksa yerel kullanım için rastgele parola üretir; Git'te tutulan, SHA-256 ile doğrulanan veri arşivlerini `data/raw/` altına açar; PostGIS'i başlatır; 001–003 şemalarını uygular ve mahalle metriklerini, tarihsel İBB senaryosunu ve OSM katmanlarını içe aktarır. `.env` Git'e gönderilmez. Var olan `.env` içindeki `POSTGRES_PASSWORD` boş veya örnek parola ise önce yerel bir parola belirleyin.
+
+Geliştirme arayüzü için varsayılan CORS origin'leri `http://localhost:5173` ve `http://127.0.0.1:5173`'tür. Frontend farklı bir origin/portta veya production'da çalışırsa `.env` içindeki `CORS_ORIGINS` değerini virgülle ayrılmış tam origin listesiyle güncelleyin (ör. `https://harita.example.edu`). Wildcard origin kullanılmaz.
+
+Arşivler `data/bootstrap/` altında tutulur; OSM GeoJSON'ların açılmış kopyaları `data/raw/` altında kalır ve Git'e eklenmez. Arşiv SHA-256 ve kaynak/lisans bilgileri `analysis/datasets/DATA_SOURCES.md` içinde kayıtlıdır. İçeri aktarma transaction kullanır ve aynı verilerle tekrar çalıştırılabilir. Mahalle, metrik ve senaryo tabloları ayrı tutulur; eksik mesafeler `NULL` kalır ve senaryo tahminleri AFAD skoru veya güncel hasar gözlemi olarak sunulmaz.
+
+Bağlantı bilgileri: host `localhost`, port `5432`, veritabanı `earthquake_risk`, kullanıcı `tuba`; parola yerel `.env` dosyasındadır. Veritabanı Docker'ın `postgis_data` volume'unda kalıcıdır. `docker compose down` veriyi korur; `docker compose down -v` volume'u ve veritabanını siler. Kurulum komutu Docker servislerini başlatır ancak API sunucusunu başlatmaz.
+
+OSM katman importer'ını tek başına doğrulamak için `source .venv/bin/activate` sonrasında `python database/import_osm_layers.py` çalıştırın (dry-run); `--apply` doğrulanan katmanları PostGIS'e yazar. Beklenen OSM toplamları 46.850 bina, 173 hastane, 18 itfaiye, 27.468 yol düğümü ve 66.922 yönlü yol kenarıdır. Mahalle metriklerindeki 46.837 bina sayısı mahallelere atanabilen izleri sayar; ham OSM toplamıyla aynı ölçüm değildir.
+
+### Backend API
+
+İlk kurulumdan sonra API'yi proje kökünden başlatın. Bağımlılıklar `setup_local.sh` tarafından kurulmuştur:
+
+```bash
+source .venv/bin/activate
+uvicorn app.main:app --reload --app-dir backend
+```
+
+API belgeleri `http://127.0.0.1:8000/docs` adresindedir. İsteğe bağlı test komutu: `python -m pytest backend/tests database/tests -q`. `GET /health` veritabanı bağlantısını, `GET /api/v1/neighborhoods` GeoJSON mahalle listesini (isteğe bağlı `district=Kadıköy` veya `district=Üsküdar` filtresiyle), `GET /api/v1/neighborhoods/{id}` ise tek mahalleyi döndürür. OSM ham katmanları için `GET /api/v1/layers/buildings`, `GET /api/v1/layers/facilities?facility_type=hospital` (veya `fire_station`) ve `GET /api/v1/layers/roads` endpoint'leri vardır. Hepsi `bbox=west,south,east,north` biçiminde EPSG:4326 görünüm alanı ister; `limit` varsayılanı 1.000, üst sınırı 5.000'dir. Yanıttaki `metadata.truncated`, sonuçların limite takılıp takılmadığını belirtir; dönen geometriler bbox'a göre kesilmez. Katman özellikleri OSM etiketlerini `attributes` alanında ve kaynak batch kimliğini içerir. OSM ölçümleri ve tarihsel 2019 İBB senaryosu ayrı alanlarda ve sınırlama notlarıyla sunulur; API resmî risk puanı üretmez.

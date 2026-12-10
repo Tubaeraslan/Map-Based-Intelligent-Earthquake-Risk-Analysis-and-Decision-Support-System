@@ -1,0 +1,40 @@
+name: Berre official IBB earthquake loss scenario 54 mahalle
+on:
+  workflow_dispatch:
+  push:
+    branches: [berre]
+    paths: [.github/workflows/berre-ibb-scenario.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  official-ibb-scenario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: berre
+          persist-credentials: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Download and strictly cross-validate official 959 scenario rows
+        run: python analysis/prepare_ibb_official_scenario_54.py
+      - name: Publish 54 verified official scenario rows to berre
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add analysis/datasets/ibb_mw75_gece_54_mahalle_senaryo_hasar_kayip_2019.csv analysis/datasets/ibb_mw75_senaryo_54_mahalle_method.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Add 54-mahalle IBB-KRDAE original Mw7.5 model scenario results"
+            git push origin HEAD:berre
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ibb-official-mw75-scenario-54-mahalle
+          path: |
+            analysis/datasets/ibb_mw75_gece_54_mahalle_senaryo_hasar_kayip_2019.csv
+            analysis/datasets/ibb_mw75_senaryo_54_mahalle_method.json
+          retention-days: 30
