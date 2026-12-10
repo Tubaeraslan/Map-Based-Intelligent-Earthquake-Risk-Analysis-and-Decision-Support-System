@@ -1,0 +1,47 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+:root {
+  font-family: 'DM Sans', 'Avenir Next', sans-serif;
+  color: #202c3b;
+  background: #f4f6f7;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-weight: 400;
+
+  --ink: #202c3b;
+  --muted: #74808d;
+  --subtle: #9aa4ae;
+  --line: #e5e9eb;
+  --surface: #ffffff;
+  --canvas: #f4f6f7;
+  --navy: #13293a;
+  --navy-soft: #1b384b;
+  --teal: #168c82;
+  --teal-light: #e8f4f1;
+  --amber: #bf8737;
+  --red: #c65b51;
+  --risk-low: #51a88f;
+  --risk-mid: #d3a74a;
+  --risk-high: #cd6558;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  min-width: 360px;
+  min-height: 100vh;
+  margin: 0;
+}
+
+button, select { font: inherit; }
+button { color: inherit; }
+
+:focus-visible {
+  outline: 2px solid #168c82;
+  outline-offset: 3px;
+}
+
+::selection { color: #fff; background: #168c82; }
