@@ -88,6 +88,7 @@ PostGIS sürüm sorgusu başarılı olduktan sonra mahalle tablosunu oluşturun.
 ```bash
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U tuba -d earthquake_risk < database/schema/001_neighborhoods.sql
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U tuba -d earthquake_risk < database/schema/002_analysis_data.sql
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U tuba -d earthquake_risk < database/schema/003_osm_layers.sql
 ```
 
 54 mahalle GeoJSON'unu, OSM ölçümlerini ve tarihsel İBB senaryo verisini doğrulayıp içe aktarmak için:
@@ -99,6 +100,23 @@ python database/import_data.py --apply
 ```
 
 İlk komut yalnızca veri dosyalarını doğrular; `--apply` olmadan veritabanına yazmaz. İçe aktarma işlemi transaction kullanır ve aynı veriyle tekrar çalıştırıldığında mevcut satırları günceller. Veritabanında mahalleler, OSM ölçümleri ve 2019 İBB senaryo sonuçları ayrı tablolardadır. Eksik yol mesafeleri SQL `NULL` olarak kalır; senaryo tahminleri AFAD skoru veya güncel hasar gözlemi olarak sunulmaz.
+
+`003_osm_layers.sql`, Berre'nin mevcut OSM teslimlerinin kaynak/artefact kayıtlarını ve bina, tesis, yol düğümü, yönlü yol kenarı tablolarını oluşturur. `database/import_osm_layers.py` bu tablolara ham katman satırlarını yükler. Yerel OSM dosyaları `data/raw/osm/berre_2026-12-09/` altındadır ve `.gitignore` nedeniyle Git'e eklenmez. Kadıköy bina/tesis artefact'ı kısmi olarak işaretlidir; yol ağı ayrı başarılı artefact'tan gelir. OSM verisini yeniden dağıtırken ODbL atfını koruyun; ham katman tablolarını elle doldurmayın.
+
+Ham OSM katmanlarını doğrulayıp içe aktarmak için proje kökünde sanal ortamı etkinleştirin. İlk komut yalnızca dosyaları doğrular; veritabanına yazmaz:
+
+```bash
+source .venv/bin/activate
+python database/import_osm_layers.py
+```
+
+Dry-run beklenen kaynak/kayıt sayılarını gösterirse ve PostGIS çalışıyorsa gerçek importu çalıştırın:
+
+```bash
+python database/import_osm_layers.py --apply
+```
+
+Import tek transaction kullanır; tekrar çalıştırıldığında yalnızca bu üç OSM kaynak grubunu yeniler. Mevcut mahalle, metrik ve 2019 senaryo tablolarına yazmaz. Toplam doğrulama beklentileri 46.850 bina, 173 hastane, 18 itfaiye, 27.468 yol düğümü ve 66.922 yönlü yol kenarıdır. Mahalle metriklerindeki 46.837 bina sayısı mahallelere atanabilen izleri sayar; ham OSM toplamıyla aynı ölçüm değildir.
 
 ### Backend API
 
