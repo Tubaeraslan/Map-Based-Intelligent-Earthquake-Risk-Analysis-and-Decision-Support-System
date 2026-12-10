@@ -84,25 +84,17 @@ Geliştirme arayüzü için varsayılan CORS origin'leri `http://localhost:5173`
 
 Arşivler `data/bootstrap/` altında tutulur; OSM GeoJSON'ların açılmış kopyaları `data/raw/` altında kalır ve Git'e eklenmez. Arşiv SHA-256 ve kaynak/lisans bilgileri `analysis/datasets/DATA_SOURCES.md` içinde kayıtlıdır. İçeri aktarma transaction kullanır ve aynı verilerle tekrar çalıştırılabilir. Mahalle, metrik ve senaryo tabloları ayrı tutulur; eksik mesafeler `NULL` kalır ve senaryo tahminleri AFAD skoru veya güncel hasar gözlemi olarak sunulmaz.
 
-Kurulum tamamlandıktan sonra API'yi proje kökünden başlatın:
-
-```bash
-source .venv/bin/activate
-uvicorn app.main:app --reload --app-dir backend
-```
-
 Bağlantı bilgileri: host `localhost`, port `5432`, veritabanı `earthquake_risk`, kullanıcı `tuba`; parola yerel `.env` dosyasındadır. Veritabanı Docker'ın `postgis_data` volume'unda kalıcıdır. `docker compose down` veriyi korur; `docker compose down -v` volume'u ve veritabanını siler. Kurulum komutu Docker servislerini başlatır ancak API sunucusunu başlatmaz.
 
 OSM katman importer'ını tek başına doğrulamak için `source .venv/bin/activate` sonrasında `python database/import_osm_layers.py` çalıştırın (dry-run); `--apply` doğrulanan katmanları PostGIS'e yazar. Beklenen OSM toplamları 46.850 bina, 173 hastane, 18 itfaiye, 27.468 yol düğümü ve 66.922 yönlü yol kenarıdır. Mahalle metriklerindeki 46.837 bina sayısı mahallelere atanabilen izleri sayar; ham OSM toplamıyla aynı ölçüm değildir.
 
 ### Backend API
 
-Veritabanı dolduktan sonra FastAPI'yi kurup proje kökünden çalıştırın:
+İlk kurulumdan sonra API'yi proje kökünden başlatın. Bağımlılıklar `setup_local.sh` tarafından kurulmuştur:
 
 ```bash
-python -m pip install -r backend/requirements.txt
-python -m pytest backend/tests -q
+source .venv/bin/activate
 uvicorn app.main:app --reload --app-dir backend
 ```
 
-API belgeleri `http://127.0.0.1:8000/docs` adresindedir. `GET /health` veritabanı bağlantısını, `GET /api/v1/neighborhoods` GeoJSON mahalle listesini (isteğe bağlı `district=Kadıköy` veya `district=Üsküdar` filtresiyle), `GET /api/v1/neighborhoods/{id}` ise tek mahalleyi döndürür. OSM ham katmanları için `GET /api/v1/layers/buildings`, `GET /api/v1/layers/facilities?facility_type=hospital` (veya `fire_station`) ve `GET /api/v1/layers/roads` endpoint'leri vardır. Hepsi `bbox=west,south,east,north` biçiminde EPSG:4326 görünüm alanı ister; `limit` varsayılanı 1.000, üst sınırı 5.000'dir. Yanıttaki `metadata.truncated`, sonuçların limite takılıp takılmadığını belirtir; dönen geometriler bbox'a göre kesilmez. Katman özellikleri OSM etiketlerini `attributes` alanında ve kaynak batch kimliğini içerir. OSM ölçümleri ve tarihsel 2019 İBB senaryosu ayrı alanlarda ve sınırlama notlarıyla sunulur; API resmî risk puanı üretmez.
+API belgeleri `http://127.0.0.1:8000/docs` adresindedir. İsteğe bağlı test komutu: `python -m pytest backend/tests database/tests -q`. `GET /health` veritabanı bağlantısını, `GET /api/v1/neighborhoods` GeoJSON mahalle listesini (isteğe bağlı `district=Kadıköy` veya `district=Üsküdar` filtresiyle), `GET /api/v1/neighborhoods/{id}` ise tek mahalleyi döndürür. OSM ham katmanları için `GET /api/v1/layers/buildings`, `GET /api/v1/layers/facilities?facility_type=hospital` (veya `fire_station`) ve `GET /api/v1/layers/roads` endpoint'leri vardır. Hepsi `bbox=west,south,east,north` biçiminde EPSG:4326 görünüm alanı ister; `limit` varsayılanı 1.000, üst sınırı 5.000'dir. Yanıttaki `metadata.truncated`, sonuçların limite takılıp takılmadığını belirtir; dönen geometriler bbox'a göre kesilmez. Katman özellikleri OSM etiketlerini `attributes` alanında ve kaynak batch kimliğini içerir. OSM ölçümleri ve tarihsel 2019 İBB senaryosu ayrı alanlarda ve sınırlama notlarıyla sunulur; API resmî risk puanı üretmez.
