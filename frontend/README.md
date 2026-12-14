@@ -1,75 +1,42 @@
-# React + TypeScript + Vite
+# Deprem Atlası Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React, TypeScript, Vite ve React-Leaflet arayüzü. Mahalle ve OSM katmanları FastAPI'den yüklenir; API isteği başarısız olduğunda örnek veri gösterilmez.
 
-Currently, two official plugins are available:
+## Local Development
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Start PostGIS and import the project datasets from the repository root using the root README setup steps.
+2. Start FastAPI from the repository root:
 
-## React Compiler
+   ```bash
+   source .venv/bin/activate
+   uvicorn app.main:app --reload --app-dir backend
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+   The API is documented at `http://127.0.0.1:8000/docs`.
+3. From `frontend/`, install dependencies and start Vite:
 
-## Expanding the ESLint configuration
+   ```bash
+   npm install
+   cp .env.example .env.local
+   npm run dev
+   ```
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Vite proxies `/api/*` and `/health` to `http://127.0.0.1:8000` by default. Override `VITE_BACKEND_PROXY_TARGET` in `.env.local` if FastAPI uses another address. `VITE_API_BASE_URL` can be set for a direct API origin; direct cross-origin use must also be permitted by the backend's `CORS_ORIGINS` configuration.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## Connected API
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+- `GET /health`
+- `GET /api/v1/neighborhoods?district=Kadıköy|Üsküdar`
+- `GET /api/v1/neighborhoods/{neighborhood_id}`
+- `GET /api/v1/layers/buildings?bbox=west,south,east,north&limit=1000`
+- `GET /api/v1/layers/facilities?bbox=west,south,east,north&facility_type=hospital|fire_station&limit=1000`
+- `GET /api/v1/layers/roads?bbox=west,south,east,north&limit=1000`
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+OSM endpoints use the implemented `/layers/` route and EPSG:4326 viewport bounds. The user can toggle each OSM layer; returned features and truncation metadata are displayed without substituting mock features. The neighborhood API provides source metrics and a separately attributed 2019 scenario; it does not provide a verified composite risk score, which the UI therefore does not calculate.
 
-```
+## Checks
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
-
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-
+```bash
+npm run build
+npm run lint
 ```
