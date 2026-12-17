@@ -46,6 +46,60 @@ export interface Scenario2019 {
 	disclaimer: string
 }
 
+export interface AfadPointSample {
+	neighborhood_id: string
+	neighborhood_name: string
+	district: District
+	latitude: number
+	longitude: number
+	parameter: string
+	value: number
+	unit: string
+	afad_address_district: string | null
+	afad_address_neighborhood: string | null
+	queried_at: string
+	source_url: string
+	disclaimer: string
+}
+
+export interface PriorityIndexProfile {
+	key: string
+	label: string
+	weights: {
+		scenario_impact: number
+		exposure: number
+		access_gap: number
+	}
+	rationale: string
+}
+
+export interface PriorityIndexResult {
+	neighborhood_id: string
+	district: District
+	name: string
+	components: {
+		scenario_impact: number | null
+		exposure: number | null
+		access_gap: number | null
+	}
+	score_by_profile: Record<string, number | null>
+	rank_by_profile: Record<string, number | null>
+	rank_min: number | null
+	rank_max: number | null
+	missing_inputs: string[]
+}
+
+export interface PriorityIndexResponse {
+	total_count: number
+	scored_count: number
+	unscored_count: number
+	normalization_note: string
+	data_vintage_note: string
+	disclaimer: string
+	profiles: PriorityIndexProfile[]
+	results: PriorityIndexResult[]
+}
+
 export interface NeighborhoodProperties {
 	id: string
 	district: District

@@ -3,9 +3,12 @@ from __future__ import annotations
 import json
 import logging
 import math
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal, Optional
-from urllib.parse import urlsplit
+from urllib.error import URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import Request, urlopen
 
 import psycopg
 from dotenv import dotenv_values
@@ -14,8 +17,17 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from psycopg.rows import dict_row
 
+from .priority_index import calculate_priority_index
+
 ROOT = Path(__file__).resolve().parents[2]
 SCENARIO_CODE = "ibb_2019_mw7_5_night"
+AFAD_INFO_URL = "https://tdth.afad.gov.tr/api/info"
+AFAD_TDTH_URL = "https://tdth.afad.gov.tr/"
+AFAD_POINT_DISCLAIMER = (
+    "Bu değer yalnızca mahalle içindeki tek temsil noktasına aittir; "
+    "mahalle ortalaması, resmi mahalle skoru veya tüm mahalleyi temsil eden "
+    "bir sonuç değildir."
+)
 DEFAULT_CORS_ORIGINS = (
     "http://localhost:5173",
     "http://127.0.0.1:5173",
@@ -63,7 +75,8 @@ app = FastAPI(
     title="Mahalle Deprem Öncelik Analizi API",
     description=(
         "Kadıköy ve Üsküdar mahalle sınırlarını, kaynaklı ölçümleri ve "
-        "ayrı etiketlenmiş 2019 İBB senaryo verisini sunar."
+        "ayrı etiketlenmiş 2019 İBB senaryo verisini sunar. Deneysel göreceli "
+        "öncelik endeksi resmî veya doğrulanmış deprem risk skoru değildir."
     ),
     version="0.1.0",
 )
@@ -115,6 +128,64 @@ class Scenario2019(BaseModel):
     source_attribution: str
     source_status: str
     disclaimer: str
+
+
+class AfadPointSample(BaseModel):
+    neighborhood_id: str
+    neighborhood_name: str
+    district: str
+    latitude: float
+    longitude: float
+    parameter: str
+    value: float
+    unit: str
+    afad_address_district: Optional[str]
+    afad_address_neighborhood: Optional[str]
+    queried_at: datetime
+    source_url: str
+    disclaimer: str
+
+
+class PriorityIndexWeights(BaseModel):
+    scenario_impact: float
+    exposure: float
+    access_gap: float
+
+
+class PriorityIndexProfile(BaseModel):
+    key: str
+    label: str
+    weights: PriorityIndexWeights
+    rationale: str
+
+
+class PriorityIndexComponents(BaseModel):
+    scenario_impact: Optional[float]
+    exposure: Optional[float]
+    access_gap: Optional[float]
+
+
+class PriorityIndexResult(BaseModel):
+    neighborhood_id: str
+    district: str
+    name: str
+    components: PriorityIndexComponents
+    score_by_profile: dict[str, Optional[float]]
+    rank_by_profile: dict[str, Optional[int]]
+    rank_min: Optional[int]
+    rank_max: Optional[int]
+    missing_inputs: list[str]
+
+
+class PriorityIndexResponse(BaseModel):
+    total_count: int
+    scored_count: int
+    unscored_count: int
+    normalization_note: str
+    data_vintage_note: str
+    disclaimer: str
+    profiles: list[PriorityIndexProfile]
+    results: list[PriorityIndexResult]
 
 
 class NeighborhoodProperties(BaseModel):
@@ -255,6 +326,92 @@ def _database_config() -> dict[str, Any]:
         "user": env.get("POSTGRES_USER", "tuba"),
         "password": password,
     }
+
+
+def _read_neighborhood_point(neighborhood_id: str) -> dict[str, Any]:
+    query = """
+        SELECT
+            id,
+            district,
+            name,
+            ST_X(ST_PointOnSurface(geom)) AS longitude,
+            ST_Y(ST_PointOnSurface(geom)) AS latitude
+        FROM neighborhoods
+        WHERE id = %s
+    """
+    try:
+        with psycopg.connect(**_database_config()) as connection:
+            with connection.cursor(row_factory=dict_row) as cursor:
+                cursor.execute(query, (neighborhood_id,))
+                row = cursor.fetchone()
+    except (psycopg.Error, RuntimeError, ValueError) as exc:
+        logger.exception("Database query for AFAD point lookup failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Neighbourhood database is unavailable or not configured",
+        ) from exc
+
+    if row is None:
+        raise HTTPException(status_code=404, detail="Neighborhood not found")
+    if row["longitude"] is None or row["latitude"] is None:
+        logger.error("Neighbourhood %s has no usable representative point", neighborhood_id)
+        raise HTTPException(
+            status_code=503,
+            detail="Neighbourhood has no usable representative point",
+        )
+    return row
+
+
+def _fetch_afad_point_info(longitude: float, latitude: float) -> Any:
+    query = urlencode(
+        {
+            "lon": longitude,
+            "lat": latitude,
+            "layers": "PGA_475",
+            "includeDetails": "false",
+        }
+    )
+    request = Request(f"{AFAD_INFO_URL}?{query}", headers={"Accept": "application/json"})
+    with urlopen(request, timeout=10) as response:
+        return json.loads(response.read())
+
+
+def _parse_afad_pga(payload: Any) -> tuple[float, str, Optional[str], Optional[str]]:
+    items = payload.get("items") if isinstance(payload, dict) else None
+    item = next(
+        (
+            candidate
+            for candidate in items
+            if isinstance(candidate, dict) and candidate.get("layer") == "PGA_475"
+        ),
+        None,
+    ) if isinstance(items, list) else None
+
+    value = item.get("value") if item is not None else None
+    unit = item.get("unit") if item is not None else None
+    if (
+        isinstance(value, bool)
+        or not isinstance(value, (int, float))
+        or not math.isfinite(value)
+        or not isinstance(unit, str)
+        or not unit
+    ):
+        logger.error("AFAD TDTH returned no valid PGA_475 value")
+        raise HTTPException(
+            status_code=502,
+            detail="AFAD TDTH did not return a valid PGA_475 point value",
+        )
+
+    address = payload.get("address")
+    address = address if isinstance(address, dict) else {}
+    afad_district = address.get("ilce")
+    afad_neighborhood = address.get("mahalle")
+    return (
+        float(value),
+        unit,
+        afad_district if isinstance(afad_district, str) else None,
+        afad_neighborhood if isinstance(afad_neighborhood, str) else None,
+    )
 
 
 def _read_features(
@@ -553,6 +710,48 @@ def list_neighborhoods(
     )
 
 
+@app.get("/api/v1/priority-index", response_model=PriorityIndexResponse)
+def get_priority_index() -> PriorityIndexResponse:
+    features = _read_features()
+    observations = []
+    for feature in features:
+        properties = feature.properties
+        metrics = properties.metrics
+        scenario = properties.scenario_2019
+        observations.append(
+            {
+                "neighborhood_id": properties.id,
+                "district": properties.district,
+                "name": properties.name,
+                "scenario_impact": (
+                    scenario.heavy_and_very_heavy_total if scenario is not None else None
+                ),
+                "population_density": (
+                    metrics.people_per_km2_geometry if metrics is not None else None
+                ),
+                "building_density": (
+                    metrics.osm_buildings_per_km2 if metrics is not None else None
+                ),
+                "hospital_distance": (
+                    metrics.hospital_road_proxy_km if metrics is not None else None
+                ),
+                "fire_station_distance": (
+                    metrics.fire_station_road_proxy_km if metrics is not None else None
+                ),
+            }
+        )
+
+    try:
+        result = calculate_priority_index(observations)
+    except ValueError as exc:
+        logger.exception("Priority index source data could not be calculated")
+        raise HTTPException(
+            status_code=503,
+            detail="Priority index source data is invalid",
+        ) from exc
+    return PriorityIndexResponse(**result)
+
+
 @app.get(
     "/api/v1/layers/buildings",
     response_model=OSMGeoJSONFeatureCollection,
@@ -605,3 +804,36 @@ def get_neighborhood(neighborhood_id: str) -> GeoJSONFeature:
     if not features:
         raise HTTPException(status_code=404, detail="Neighborhood not found")
     return features[0]
+
+
+@app.get(
+    "/api/v1/neighborhoods/{neighborhood_id}/afad-point",
+    response_model=AfadPointSample,
+)
+def get_neighborhood_afad_point(neighborhood_id: str) -> AfadPointSample:
+    point = _read_neighborhood_point(neighborhood_id)
+    try:
+        payload = _fetch_afad_point_info(point["longitude"], point["latitude"])
+    except (URLError, TimeoutError, OSError, ValueError) as exc:
+        logger.exception("AFAD TDTH point lookup failed for %s", neighborhood_id)
+        raise HTTPException(
+            status_code=502,
+            detail="AFAD TDTH point service is unavailable or returned invalid data",
+        ) from exc
+
+    value, unit, afad_district, afad_neighborhood = _parse_afad_pga(payload)
+    return AfadPointSample(
+        neighborhood_id=point["id"],
+        neighborhood_name=point["name"],
+        district=point["district"],
+        latitude=float(point["latitude"]),
+        longitude=float(point["longitude"]),
+        parameter="PGA_475",
+        value=value,
+        unit=unit,
+        afad_address_district=afad_district,
+        afad_address_neighborhood=afad_neighborhood,
+        queried_at=datetime.now(timezone.utc),
+        source_url=AFAD_TDTH_URL,
+        disclaimer=AFAD_POINT_DISCLAIMER,
+    )

@@ -1,6 +1,7 @@
-import { neighborhoodDetailPath } from '../services/api'
+import { useState } from 'react'
+import { afadPointPath, neighborhoodDetailPath } from '../services/api'
 import { useApiResource } from '../hooks/useApiResource'
-import type { NeighborhoodFeature } from '../types'
+import type { AfadPointSample, NeighborhoodFeature } from '../types'
 
 function NumberValue({ value, digits = 1 }: { value: number; digits?: number }) {
   return <>{value.toLocaleString('tr-TR', { maximumFractionDigits: digits })}</>
@@ -8,6 +9,12 @@ function NumberValue({ value, digits = 1 }: { value: number; digits?: number }) 
 
 function NeighborhoodDetails({ neighborhoodId }: { neighborhoodId: string | null }) {
   const detail = useApiResource<NeighborhoodFeature>(neighborhoodId ? neighborhoodDetailPath(neighborhoodId) : null)
+  const [afadRequestedFor, setAfadRequestedFor] = useState<string | null>(null)
+  const [afadAttempt, setAfadAttempt] = useState(0)
+  const afadPath = neighborhoodId && afadRequestedFor === neighborhoodId
+    ? `${afadPointPath(neighborhoodId)}?attempt=${afadAttempt}`
+    : null
+  const afadSample = useApiResource<AfadPointSample>(afadPath)
   if (!neighborhoodId) {
     return <section className="panel neighborhood-details empty-details"><div className="panel-kicker">MAHALLE BİLGİSİ</div><h2>Haritadan mahalle seçin</h2><p>Seçilen alanın nüfus, kaynak metrikleri ve varsa tarihsel senaryo bilgileri burada gösterilir.</p></section>
   }
@@ -40,6 +47,52 @@ function NeighborhoodDetails({ neighborhoodId }: { neighborhoodId: string | null
         <div className="detail-source">Yol durumu: {metrics.road_status} · AFAD tehlike durumu: {metrics.afad_hazard_status}<br />Kaynak: {metrics.building_data_source}</div>
       </>}
       {!metrics && <p className="unavailable-note">Bu mahalle için ek metrik verisi yok.</p>}
+      <div className="afad-point-block">
+        <div className="detail-section-heading">AFAD TDTH · En büyük yer ivmesi (PGA_475)</div>
+        <p className="afad-point-description">
+          DD-2 / 475 yıl dönüş periyodu parametresi, mahalle sınırlarının içindeki tek bir temsil
+          noktası için sorgulanır. Mahalle ortalaması veya mahalle risk puanı değildir.
+        </p>
+        {afadRequestedFor !== properties.id && (
+          <button
+            className="afad-query-button"
+            onClick={() => setAfadRequestedFor(properties.id)}
+          >
+            Temsil noktası için AFAD değerini sorgula
+          </button>
+        )}
+        {afadRequestedFor === properties.id && afadSample.status === 'loading' && (
+          <p className="resource-message">AFAD TDTH nokta değeri sorgulanıyor...</p>
+        )}
+        {afadRequestedFor === properties.id && afadSample.status === 'error' && (
+          <div>
+            <p className="resource-error" role="alert">{afadSample.error}</p>
+            <button
+              className="afad-query-button"
+              onClick={() => setAfadAttempt((attempt) => attempt + 1)}
+            >
+              Tekrar dene
+            </button>
+          </div>
+        )}
+        {afadRequestedFor === properties.id && afadSample.status === 'success' && afadSample.data && (
+          <div className="afad-point-result">
+            <strong>{afadSample.data.value.toLocaleString('tr-TR', { maximumFractionDigits: 3 })} {afadSample.data.unit}</strong>
+            <p>
+              {afadSample.data.parameter} · DD-2 / 475 yıl · {afadSample.data.latitude.toFixed(5)}, {afadSample.data.longitude.toFixed(5)}
+            </p>
+            {(afadSample.data.afad_address_district || afadSample.data.afad_address_neighborhood) && (
+              <p>
+                AFAD adres yanıtı: {[afadSample.data.afad_address_district, afadSample.data.afad_address_neighborhood].filter(Boolean).join(' · ')}
+              </p>
+            )}
+            <p className="afad-point-disclaimer">
+              {afadSample.data.disclaimer} Sorgu: {new Date(afadSample.data.queried_at).toLocaleString('tr-TR')}.
+            </p>
+            <a href={afadSample.data.source_url} target="_blank" rel="noreferrer">AFAD TDTH kaynağını aç</a>
+          </div>
+        )}
+      </div>
       {scenario && <div className="scenario-block">
         <div className="detail-section-heading">{scenario.year} tarihsel senaryo · Mw {scenario.magnitude.toLocaleString('tr-TR')}</div>
         <p className="scenario-title">{scenario.title} · {scenario.time_of_day}</p>

@@ -43,6 +43,10 @@ export function neighborhoodDetailPath(id: string): string {
   return `/api/v1/neighborhoods/${encodeURIComponent(id)}`
 }
 
+export function afadPointPath(id: string): string {
+  return `/api/v1/neighborhoods/${encodeURIComponent(id)}/afad-point`
+}
+
 export function osmLayerPath(
   layer: OSMFeatureLayer,
   bbox: [number, number, number, number],
@@ -58,3 +62,4 @@ export function osmLayerPath(
 }
 
 export const healthPath = '/health'
+export const priorityIndexPath = '/api/v1/priority-index'

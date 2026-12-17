@@ -8,6 +8,8 @@ Harita tabanlı, mahalleleri deprem tehlikesi ve erişilebilirlik gibi ölçütl
 
 Uygulamanın ürettiği puan mahalleler arasında **göreceli bir alan öncelik endeksidir**. Binaların depremde yıkılıp yıkılacağını tahmin etmez ve resmî mühendislik risk raporu değildir. Güvenilir veri bulunmayan ölçütler tahmin edilerek doldurulmayacaktır.
 
+Analiz sayfasındaki deneysel endeks; 2019 İBB–KRDAE senaryo çıktısı, nüfus/bina yoğunluğu ve OSM yol mesafesi proxy'lerini kullanır. Resmî veya doğrulanmış deprem risk skoru, hasar olasılığı ya da bina güvenliği değerlendirmesi değildir. Eksik girdiler tahmin edilerek doldurulmaz; yöntem ve ağırlık duyarlılığı [endeks açıklamasında](./docs/relative-priority-index.md) verilmiştir.
+
 ## Klasör yapısı
 
 ```text
@@ -23,7 +25,7 @@ Uygulamanın ürettiği puan mahalleler arasında **göreceli bir alan öncelik 
 └── README.md
 ```
 
-Klasörler başlangıçta boş tutulmuştur. İlgili teknoloji iskeletleri, ekip ilk çalışan örneği birlikte kararlaştırdıktan sonra kendi klasörlerinde oluşturulacaktır.
+Depoda FastAPI/PostGIS backend'i, React/Vite frontend'i, coğrafi analiz kodları ve yerel veri kurulum betikleri bulunur. Bu bileşenlerin yerel olarak başlatılması aşağıda açıklanmıştır.
 
 ## Teknoloji planı
 
@@ -68,7 +70,7 @@ Parolaları, erişim anahtarlarını ve `.env` dosyalarını GitHub'a göndermey
 
 ## Kurulum ve çalıştırma
 
-Backend ve frontend henüz başlatılmadı. Her klasörün kurulum ve çalıştırma komutları, ilgili uygulama iskeleti eklendiğinde bu bölüme yazılacaktır.
+Backend ve frontend yerel geliştirme için hazırdır. Önce veritabanı ve veri kurulumunu, ardından backend ve frontend'i ayrı terminal pencerelerinde başlatın.
 
 ### İlk yerel kurulum (PostGIS ve veriler)
 
@@ -97,4 +99,25 @@ source .venv/bin/activate
 uvicorn app.main:app --reload --app-dir backend
 ```
 
-API belgeleri `http://127.0.0.1:8000/docs` adresindedir. İsteğe bağlı test komutu: `python -m pytest backend/tests database/tests -q`. `GET /health` veritabanı bağlantısını, `GET /api/v1/neighborhoods` GeoJSON mahalle listesini (isteğe bağlı `district=Kadıköy` veya `district=Üsküdar` filtresiyle), `GET /api/v1/neighborhoods/{id}` ise tek mahalleyi döndürür. OSM ham katmanları için `GET /api/v1/layers/buildings`, `GET /api/v1/layers/facilities?facility_type=hospital` (veya `fire_station`) ve `GET /api/v1/layers/roads` endpoint'leri vardır. Hepsi `bbox=west,south,east,north` biçiminde EPSG:4326 görünüm alanı ister; `limit` varsayılanı 1.000, üst sınırı 5.000'dir. Yanıttaki `metadata.truncated`, sonuçların limite takılıp takılmadığını belirtir; dönen geometriler bbox'a göre kesilmez. Katman özellikleri OSM etiketlerini `attributes` alanında ve kaynak batch kimliğini içerir. OSM ölçümleri ve tarihsel 2019 İBB senaryosu ayrı alanlarda ve sınırlama notlarıyla sunulur; API resmî risk puanı üretmez.
+API belgeleri `http://127.0.0.1:8000/docs` adresindedir. İsteğe bağlı test komutu: `python -m pytest backend/tests database/tests analysis/tests -q`. `GET /health` veritabanı bağlantısını, `GET /api/v1/neighborhoods` GeoJSON mahalle listesini (isteğe bağlı `district=Kadıköy` veya `district=Üsküdar` filtresiyle), `GET /api/v1/neighborhoods/{id}` ise tek mahalleyi döndürür. Seçili mahalle ayrıntısındaki AFAD düğmesi `GET /api/v1/neighborhoods/{id}/afad-point` endpoint'ini kullanıcı tıklayınca çağırır: mahalle geometrisinin içindeki tek bir temsil noktasını AFAD TDTH `PGA_475` parametresiyle sorgular. Bu sonuç mahalle ortalaması/skoru değildir, veritabanına kaydedilmez ve AFAD'ın mevcut `/api/info` endpoint'ine bağlı deneysel bir özelliktir. AFAD hizmeti veya ağ bağlantısı yoksa hata açıkça gösterilir. Tezde yayımlamadan/dağıtmadan önce AFAD'ın güncel kullanım ve atıf koşullarını doğrulayın.
+
+`GET /api/v1/priority-index` analiz sayfasının 0–100 deneysel endeksini ve dört ağırlık profilindeki sıra duyarlılığını döndürür. Yol mesafesi verisi 53/54 mahallede bulunduğundan Selimiye puanlanmaz; eksik değer doldurulmaz. AFAD'ın tek nokta PGA sorgusu endekse katılmaz.
+
+OSM ham katmanları için `GET /api/v1/layers/buildings`, `GET /api/v1/layers/facilities?facility_type=hospital` (veya `fire_station`) ve `GET /api/v1/layers/roads` endpoint'leri vardır. Hepsi `bbox=west,south,east,north` biçiminde EPSG:4326 görünüm alanı ister; `limit` varsayılanı 1.000, üst sınırı 5.000'dir. Yanıttaki `metadata.truncated`, sonuçların limite takılıp takılmadığını belirtir; dönen geometriler bbox'a göre kesilmez. Katman özellikleri OSM etiketlerini `attributes` alanında ve kaynak batch kimliğini içerir. OSM ölçümleri ve tarihsel 2019 İBB senaryosu ayrı alanlarda ve sınırlama notlarıyla sunulur; API resmî veya doğrulanmış deprem risk puanı üretmez.
+
+### Frontend
+
+Arayüzü kullanma adımları ve endeksin nasıl yorumlanacağı için [kullanıcı kılavuzuna](./docs/user-guide.md) bakın.
+
+Backend çalışırken ikinci bir terminalde frontend'i başlatın:
+
+```bash
+cd frontend
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+`.env.local` dosyası daha önce oluşturulduysa örnek dosyayı tekrar kopyalamayın. Vite varsayılan olarak `/api/*` ve `/health` isteklerini `http://127.0.0.1:8000` adresindeki backend'e yönlendirir. Site genellikle `http://localhost:5173` adresinde açılır.
+
+Frontend kontrolleri `cd frontend` sonrasında `npm run build`, `npm run lint` ve etkileşim testleri için `npm test` komutlarıyla çalıştırılır.

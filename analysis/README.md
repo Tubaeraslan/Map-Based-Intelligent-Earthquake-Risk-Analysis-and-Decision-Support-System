@@ -121,3 +121,7 @@ Usage from repository root:
     python analysis/kadikoy_original_data_qa.py --population data/raw/mahalle-nufuslarnn-cinsiyete-gore-dalm-2025.csv --shapefile data/raw/mahalle_sinir.shp --output data/processed/kadikoy_original_qa.json
 
 **Scientific limitation:** All 33 Üsküdar representative locations from this dataset map to the **same nearest** AFAD node (29.05, 41.05, 0.33198151 g). This approach cannot distinguish individual mahalles' seismic hazard. Do not make a hazard neighbourhood ranking, risk score, engineering collapse estimate, or damage forecast from this coarse grid. Original source usage and redistribution permissions must be followed.
+
+## Separate experimental UI index
+
+The backend and Risk Analysis page now expose a separate, exploratory relative area-priority index using the 2019 İBB–KRDAE scenario, population/building density, and OSM access proxies. It does **not** use the AFAD point sample or the coarse AFAD grid described above, and it is not a validated earthquake-risk score. The Selimiye access values remain missing and the neighborhood is unscored. See [`../docs/relative-priority-index.md`](../docs/relative-priority-index.md) for the calculation and sensitivity assumptions. The guarded analysis script above remains unchanged and retains its source-validation requirements.

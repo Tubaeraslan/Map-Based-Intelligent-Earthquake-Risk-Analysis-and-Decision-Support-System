@@ -73,7 +73,7 @@ PostGIS için anahtar `id` veya benzersiz `(ilce, mahalle_kodu)`. Tuba ayrı dos
 4. **Kadıköy belediye orijinal SHP**: eksik .dbf/.shx/.prj yayımlanmadığından yerine alternatif **OSM** kaynak gösterilerek kullanıldı; Kadıköy 2025 cinsiyet sütunlarında altı aritmetik tutarsızlık sürüyor (toplam nüfuslar OSM/TÜİK ile eşleşti).
 5. **Üsküdar Selimiye**: OSM yönlü graf veya düğüme bağlama kısıtından ötürü hastane/itfaiye uzaklıkları boş. Geometri poligonlarında önceki kontrollerde 7 küçük örtüşme var.
 
-**Nihai öncelik puanlama:** `analysis/relative_priority_score_guarded.py` ancak tüm 54 mahallenin özgün, doğrulanmış AFAD nokta girdileri, diğer ölçütler ve yazılı gerekçeli ağırlıklar verilirse 0–100 **göreli alan önceliği** hesaplar; yokken skor üretmez. Bu resmî AFAD deprem risk tahmini değildir.
+**Doğrulanmış öncelik puanlama yolu:** `analysis/relative_priority_score_guarded.py` ancak tüm 54 mahallenin özgün, doğrulanmış AFAD mahalle girdileri, diğer ölçütler ve yazılı gerekçeli ağırlıklar verilirse 0–100 göreli alan önceliği hesaplar; yokken skor üretmez. Arayüzdeki deneysel endeks bu korumalı analizden ayrıdır; mevcut senaryo, yoğunluk ve yol mesafesi proxy'lerini kullanır, AFAD verisi içermez, eksik Selimiye değerlerini doldurmaz ve deprem risk skoru değildir. Ayrıntı: `docs/relative-priority-index.md`.
 
 İBB'nin 2016–17 tarihli yapı verisine erişim GitHub Actions'da da `data.ibb.gov.tr` bağlantı zaman aşımı verdi; güncel bina güvenliği envanteri diye kullanılmadı.
 

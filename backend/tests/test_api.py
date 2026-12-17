@@ -1,5 +1,6 @@
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -45,11 +46,107 @@ def test_list_returns_geojson_and_disclaimers():
     read.assert_called_once_with(district="Üsküdar")
 
 
+def test_priority_index_endpoint_returns_method_and_weight_profiles():
+    rows = [
+        SimpleNamespace(
+            properties=SimpleNamespace(
+                id="Kadıköy:1",
+                district="Kadıköy",
+                name="Complete",
+                metrics=SimpleNamespace(
+                    people_per_km2_geometry=1000,
+                    osm_buildings_per_km2=20,
+                    hospital_road_proxy_km=1,
+                    fire_station_road_proxy_km=2,
+                ),
+                scenario_2019=SimpleNamespace(heavy_and_very_heavy_total=10),
+            )
+        ),
+        SimpleNamespace(
+            properties=SimpleNamespace(
+                id="Üsküdar:2",
+                district="Üsküdar",
+                name="Missing access",
+                metrics=SimpleNamespace(
+                    people_per_km2_geometry=2000,
+                    osm_buildings_per_km2=30,
+                    hospital_road_proxy_km=None,
+                    fire_station_road_proxy_km=None,
+                ),
+                scenario_2019=SimpleNamespace(heavy_and_very_heavy_total=20),
+            )
+        ),
+    ]
+    with patch("app.main._read_features", return_value=rows) as read:
+        response = client.get("/api/v1/priority-index")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total_count"] == 2
+    assert body["scored_count"] == 1
+    assert body["unscored_count"] == 1
+    assert len(body["profiles"]) == 4
+    assert "resmî AFAD" in body["disclaimer"]
+    read.assert_called_once_with()
+    unscored = next(row for row in body["results"] if row["name"] == "Missing access")
+    assert unscored["score_by_profile"]["balanced"] is None
+    assert unscored["missing_inputs"] == ["access_gap"]
+
+
 def test_detail_returns_404_for_unknown_neighborhood():
     with patch("app.main._read_features", return_value=[]):
         response = client.get("/api/v1/neighborhoods/Üsküdar%3A999")
 
     assert response.status_code == 404
+
+
+def test_afad_point_endpoint_returns_a_labeled_representative_point_sample():
+    point = {
+        "id": "Üsküdar:123",
+        "district": "Üsküdar",
+        "name": "Test Mahallesi",
+        "longitude": 29.0,
+        "latitude": 41.0,
+    }
+    afad_response = {
+        "items": [{"layer": "PGA_475", "value": 0.388, "unit": "g"}],
+        "address": {"ilce": "Üsküdar", "mahalle": "Test Mahallesi"},
+    }
+    with patch("app.main._read_neighborhood_point", return_value=point):
+        with patch("app.main._fetch_afad_point_info", return_value=afad_response) as fetch:
+            response = client.get("/api/v1/neighborhoods/Üsküdar%3A123/afad-point")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["parameter"] == "PGA_475"
+    assert body["value"] == 0.388
+    assert body["unit"] == "g"
+    assert body["latitude"] == 41.0
+    assert body["longitude"] == 29.0
+    assert body["afad_address_neighborhood"] == "Test Mahallesi"
+    assert "tek temsil noktasına" in body["disclaimer"]
+    fetch.assert_called_once_with(29.0, 41.0)
+
+
+def test_afad_point_endpoint_reports_upstream_failure():
+    point = {
+        "id": "Üsküdar:123",
+        "district": "Üsküdar",
+        "name": "Test Mahallesi",
+        "longitude": 29.0,
+        "latitude": 41.0,
+    }
+    with patch("app.main._read_neighborhood_point", return_value=point):
+        with patch(
+            "app.main._fetch_afad_point_info",
+            side_effect=OSError("service down"),
+        ):
+            response = client.get("/api/v1/neighborhoods/Üsküdar%3A123/afad-point")
+
+    assert response.status_code == 502
+    assert response.json()["detail"] == (
+        "AFAD TDTH point service is unavailable or returned invalid data"
+    )
 
 
 def test_list_rejects_unknown_district():
